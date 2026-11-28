@@ -48,8 +48,7 @@ assert_eq!(e.notes, vec!["unit_not_listed"]); // type the unit into the site's o
   caller's unit.
 - `reasons`, for `ambiguous`: `several_places` (two places fit), `place_name_variant` (a row holds
   the caller's place name with other words, or the caller's name holds the row's, so it may be the
-  place), and, when no row is the place,
-  the near rows: `unit_not_given` (a unit the caller did not give), `postcode_differs` (the caller's
+  place), and, when no row is the place, the near rows: `unit_not_given` (a unit the caller did not give), `postcode_differs` (the caller's
   number, street and town under another postcode in the same area; for a UK postcode, the same
   district, such as "W1D"), `number_not_listed` (the caller's street with no
   house number) and `number_range` (a house-number range holding the caller's number, with no
@@ -233,8 +232,10 @@ name decides:
   with words or a house number added anywhere ("Example Central Terminal - Example Line" or "1
   Example Central Terminal" for "Example Central Terminal"), or whose words the caller's name holds
   ("Exampleton Central" for "Exampleton Central Station"), is asked about (`place_name_variant`)
-  when it is in the caller's area and on the caller's street, if given; a row whose short code
-  differs is still another place;
+  when it is in the caller's area and on the caller's street, if given: a row that may be in
+  another area, or that states no area or no street where the caller gave one, is not, and a row
+  whose short code differs is still another place. A name with a postcode alone ("Example Center,
+  94000") is not loosened;
 - a site's control is never a place: a row that holds the caller's whole text and otherwise only
   control words ("See more results for ...", "Search "..."", "... (see more)"). A row that adds a
   name to the caller's text ("Old Town Example Park") is a row like any other;

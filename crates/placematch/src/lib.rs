@@ -3144,8 +3144,10 @@ impl Matcher {
     /// every word of the caller's place name, or whose words the caller's name holds, are asked about
     /// (`place_name_variant`): "Example Central Terminal - Example Line, 1 Example St" and "1 Example
     /// Central Terminal" for "Example Central Terminal", or "Exampleton Central" for "Exampleton
-    /// Central Station". A row in another area, on another street than one the caller typed, or with
-    /// another short code ("(EXB)" for "(EXA)") is still another place.
+    /// Central Station". The row must fit the caller's area (`Area::Fits`) and, when the caller typed
+    /// a street, give that street: a row that may be in another area, that states no area or no
+    /// street where the caller gave one, or with another short code ("(EXB)" for "(EXA)") is not
+    /// asked about. A name with a postcode alone ("Example Center, 94000") is not loosened.
     fn named_loosened(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, answer: (Pick, Explained)) -> (Pick, Explained) {
         let (pick, e) = answer;
         if e.outcome != Outcome::None {
@@ -3162,8 +3164,8 @@ impl Matcher {
         let eq = |a: &(String, Vec<u32>), b: &(String, Vec<u32>)| a.0 == b.0 || intersects(&a.1, &b.1);
         let holds = |a: &[(String, Vec<u32>)], b: &[(String, Vec<u32>)]| !a.is_empty() && a.iter().all(|x| b.iter().any(|y| eq(x, y)));
         let query_codes = self.short_codes(query.split(',').next().unwrap_or(""));
-        // each row's first part as a name is compared with it, when its area is not another place's:
-        // in the caller's area and on the caller's street, if given
+        // each row's first part as a name is compared with it, when the row is in the caller's area
+        // and on the caller's street, if given
         let held: Vec<usize> = (0..rows.len())
             .filter(|&i| {
                 if e.rows[i].reasons != ["place_name"] {
@@ -3172,11 +3174,11 @@ impl Matcher {
                 let c = self.named_row(ctx, rows[i].text, name, &qa).0;
                 let first = c.split(',').next().unwrap_or("");
                 let ca = Self::area_parse(ctx, &rest(&c));
-                let street_differs = caller_street && !ca.street.is_empty() && (!self.street_eq(&qa, &ca) || matches!((&qa.house, &ca.house), (Some(x), Some(y)) if x != y));
+                let off_street = caller_street && (ca.street.is_empty() || !self.street_eq(&qa, &ca) || matches!((&qa.house, &ca.house), (Some(x), Some(y)) if x != y));
                 let row_codes = self.short_codes(first);
                 let codes_differ = !query_codes.is_empty() && !row_codes.is_empty() && !row_codes.iter().any(|k| query_codes.contains(k));
                 let words = self.name_words(&self.without_short_codes(first));
-                self.area_fit(&qa, &ca, false) != Area::Fail && !street_differs && !codes_differ && (holds(name, &words) || holds(&words, name))
+                matches!(self.area_fit(&qa, &ca, false), Area::Fits { .. }) && !off_street && !codes_differ && (holds(name, &words) || holds(&words, name))
             })
             .collect();
         if held.is_empty() {

@@ -804,10 +804,12 @@ fn a_row_holding_the_callers_place_name_or_held_by_it_is_asked_about() {
     let station = ["Exampleton Central", "Sampleville Central", "Exampleton Airport"];
     let e = explain(&m, "Exampleton Central Station", &station);
     assert_eq!((e.outcome, e.same.clone(), e.reasons.clone()), (Outcome::Ambiguous, vec![0], vec!["place_name_variant"]));
-    // still another place: another town, another street than the caller's, another short code
+    // still another place: another town, another street than the caller's, another short code, and
+    // another state with no country given
     assert_eq!(explain(&m, "Example Central Terminal, Sample City, NY", &["Example Central Terminal - Example Line, Otherton, NY"]).outcome, Outcome::None);
     assert_eq!(explain(&m, "Example Park, Oak St, Exampleton, CA", &["Example Park Ferry Terminal, Elm St, Exampleton, CA"]).outcome, Outcome::None);
     assert_eq!(explain(&m, "Example International Airport (EXA)", &["Example International Airport Hotel (EXB)"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, None, "Example Park, Exampleton, NY", &["Example Park Annex, Exampleton, TX"]).outcome, Outcome::None);
     // and a row of the very name is still taken over one that holds it
     let e = explain(&m, "Example Park, Exampleton, CA", &["Example Park Ferry Terminal, Exampleton, CA", "Example Park, 12 Sample Plaza, Exampleton, CA"]);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));

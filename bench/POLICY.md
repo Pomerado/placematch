@@ -120,15 +120,18 @@ words in order and others added before or between them is `ambiguous`; a row tha
 name and goes on (`Example Park Ferry Terminal`) is another place. When no row is the place or
 `ambiguous`, a row whose name holds every word of the caller's, or whose words the caller's name
 holds (`Exampleton Central` for `Exampleton Central Station`), in the caller's area and on the
-caller's street, if given, is `ambiguous`. A site control is never a place:
+caller's street, if given, is `ambiguous`; a row whose short code differs is still another place,
+and a name with a postcode alone is not loosened. A site control is never a place:
 a row that holds the caller's whole text and otherwise only control words (`See more results for
 ...`, `Search "..."`); a row that adds a name (`Old Town Example Park`) is not a control. A dash
 with a space on each side separates a row's name as a comma does only before an address (a house
 number and street, a postcode, or a town the caller gave); otherwise it is part of the name
-(`Example Stadium - Gate A` is another place). A part of a place named before the caller's name
-(`Terminal 2 — Example Airport`) is that part (asked about when no other row is the place or asked about). A transport place's three-letter code in parentheses
-(`Example Airport (EXA)`) is not part of the name; codes that differ name two places. A row whose first part names a venue by a place-type word the caller did
-not write is that venue, not a place in a town the caller typed alone.
+(`Example Stadium - Gate A` is another place, asked about when no other row is the place or asked
+about). A part of a place named before the caller's name (`Terminal 2 — Example Airport`) is that
+part (asked about when no other row is the place or asked about). A transport place's three-letter
+code in parentheses (`Example Airport (EXA)`) is not part of the name; codes that differ name two
+places. A row whose first part names a venue by a place-type word the caller did not write is that
+venue, not a place in a town the caller typed alone.
 
 A candidate that adds a unit the caller did not give is not a match. In a `pick` case where the
 only candidates that fit add a unit, the answer is `ambiguous`: ask the caller which unit. A
