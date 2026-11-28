@@ -827,11 +827,10 @@ fn a_towns_one_row_for_the_whole_town_is_the_row_a_read_takes() {
     // its stations each name the town after a comma, with no country to read them by
     let e = explain_in(&m, None, "Exampleton", &["Exampleton (Any)", "Exampleton Central, Exampleton", "Sample Road, Exampleton"]);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
-    // its stations with their codes, in one state, or in one town under their own postcodes
+    // its stations with their codes, or with one state beside them
     for (country, rows) in [
         (Some("US"), &["Exampleton (Any)", "Exampleton Central (EXC)", "Exampleton Airport (EXA)", "Sample Exampleton"][..]),
         (Some("US"), &["Exampleton (Any)", "Exampleton Central, MO", "Sample Exampleton"]),
-        (None, &["Exampleton (Any)", "Exampleton Central, Exampleton, ON N6A 1A1", "Sample Exampleton, Exampleton, ON N6B 1A1"]),
     ] {
         let e = explain_in(&m, country, "Exampleton", rows);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)), "{:?}", rows);
@@ -861,6 +860,17 @@ fn a_towns_one_row_for_the_whole_town_is_the_row_a_read_takes() {
         (None, "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central, Exampleton, ON N6A 1A1", "Exampleton Airport, Exampleton, BC V6B 1A1"]),
         (None, "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Sample Rd, Exampleton, MO", "Sample Ave, Exampleton, IL"]),
         (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Sample Rd, Exampleton, MO", "Sample Ave, Exampleton, IL"]),
+        (Some("GB"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central (Sampleshire)", "Exampleton Airport (Otherfordshire)"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central - MO", "Exampleton Airport - IL"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central \u{2014} MO", "Exampleton Airport \u{2014} IL"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central MO", "Exampleton Airport IL"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central [MO]", "Exampleton Airport [IL]"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central / MO", "Exampleton Airport / IL"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central (MO) (EXC)", "Exampleton Airport (IL) (EXA)"]),
+        (Some("AU"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central NSW", "Exampleton Airport QLD"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central, 63101", "Exampleton Airport, 62701"]),
+        // two different texts beside the name ask even when they may be one town: two postcodes
+        (None, "Exampleton", &["Exampleton (Any)", "Exampleton Central, Exampleton, ON N6A 1A1", "Sample Exampleton, Exampleton, ON N6B 1A1"]),
     ];
     for &(country, q, rows) in none_preferred {
         let e = explain_in(&m, country, q, rows);
@@ -878,6 +888,12 @@ fn a_towns_one_row_for_the_whole_town_is_the_row_a_read_takes() {
         (Some("US"), "Exampleton (Old)"),
         (Some("US"), "Exampleton (II)"),
         (Some("US"), "Exampleton (North)"),
+        (Some("GB"), "Exampleton (Low)"),
+        (None, "Exampleton (Mid)"),
+        (Some("US"), "Exampleton (Mtn)"),
+        (Some("GB"), "Exampleton (Co)"),
+        (None, "Exampleton (on Sea)"),
+        (Some("US"), "Exampleton (Inc)"),
     ] {
         let e = explain_in(&m, country, "Exampleton", &[mark, "Exampleton Central", "Sample Exampleton"]);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None), "{}", mark);

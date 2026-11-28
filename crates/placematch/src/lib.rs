@@ -3107,23 +3107,68 @@ impl Matcher {
         (!head.is_empty() && !mark.is_empty() && !head.contains(['(', ')'])).then_some((head, mark))
     }
 
+    /// What a row writes beside its name that may say where it is, folded, so two rows that write it
+    /// alike give the same text: its text after the first comma, in brackets, after a spaced dash or
+    /// a slash, and a closing word of two or three capitals in a part not all in capitals
+    /// ("Exampleton Central MO"). A transport place's code is not part of it.
+    fn beside_name(&self, text: &str) -> String {
+        let (first, after) = text.split_once(',').unwrap_or((text, ""));
+        let first = self.without_short_codes(first);
+        let mut pieces: Vec<String> = Vec::new();
+        let (mut plain, mut inner, mut depth) = (String::new(), String::new(), 0usize);
+        for ch in first.chars() {
+            match ch {
+                '(' | '[' | '{' => {
+                    if depth > 0 {
+                        inner.push(' ');
+                    }
+                    depth += 1;
+                }
+                ')' | ']' | '}' if depth > 0 => {
+                    depth -= 1;
+                    inner.push(' ');
+                    if depth == 0 {
+                        pieces.push(std::mem::take(&mut inner));
+                    }
+                }
+                _ if depth > 0 => inner.push(ch),
+                _ => plain.push(ch),
+            }
+        }
+        let spaced = |i: usize, len: usize| plain[..i].ends_with(char::is_whitespace) && plain[i + len..].starts_with(char::is_whitespace);
+        let cut = plain.char_indices().find(|&(i, ch)| ch == '/' || (matches!(ch, '-' | '\u{2013}' | '\u{2014}') && spaced(i, ch.len_utf8())));
+        let head = match cut {
+            Some((i, ch)) => {
+                pieces.push(plain[i + ch.len_utf8()..].to_string());
+                &plain[..i]
+            }
+            None => plain.as_str(),
+        };
+        let words: Vec<&str> = head.split_whitespace().collect();
+        if let (true, [_, .., last]) = (head.chars().any(char::is_lowercase), words.as_slice()) {
+            if (2..=3).contains(&last.chars().count()) && last.chars().all(char::is_uppercase) {
+                pieces.push(last.to_string());
+            }
+        }
+        pieces.push(after.to_string());
+        pieces.iter().map(|p| self.name_words(p).into_iter().map(|w| w.0).collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")
+    }
+
     /// A mark in parentheses that may name nothing of its own, as a site marks a town's row for all
     /// its stations ("(Any)"): a short mark the address reading leaves out (at most three words of
     /// two or three letters, as `parse` drops a parenthesized article), in lower or mixed case, with
-    /// no digit, Roman numeral, compass or age word, no word the address dictionaries know as a
-    /// street, place, building, unit, level, entrance, staircase or qualifier word, and no country or
-    /// region the address reading finds in it by the texts' country (with none given, no region is
-    /// checked). So a code ("(EXA)", "(IL)"), a part ("(Gate B)", "(Stn)", "(Rd)"), a longer word
-    /// ("(Docks)", "(Texas)") or an age word ("(Old)") is none. The length is the limit, not a list:
-    /// a short mark the dictionaries do not know may still name something ("(Air)").
+    /// no digit, Roman numeral, compass or age word, no word the address dictionaries know in any
+    /// sense, and no country or region the address reading finds in it by the texts' country (with
+    /// none given, no region is checked). So a code ("(EXA)", "(IL)"), a part ("(Gate B)", "(Stn)",
+    /// "(Rd)", "(Mid)", "(Co)"), a longer word ("(Docks)", "(Texas)") or an age word ("(Old)") is
+    /// none. The length is the limit, not a list: a short mark the dictionaries do not know may still
+    /// name something ("(Air)").
     fn whole_place_mark(&self, ctx: &Ctx, mark: &str) -> bool {
-        use data::Class::*;
         if mark.chars().any(|ch| ch.is_numeric()) || !mark.chars().any(|ch| ch.is_lowercase()) {
             return false;
         }
         let words = self.name_words(mark);
-        let names = |w: &str| self.data.lookup(w).iter().any(|e| matches!(e.class, StreetType | Directional | Place | Building | UnitNum | UnitAlone | LevelNum | LevelAlone | Entrance | Staircase | Qualifier));
-        if words.is_empty() || words.len() > 3 || words.iter().any(|w| !(2..=3).contains(&w.0.chars().count()) || w.0.chars().all(|ch| matches!(ch, 'i' | 'v' | 'x')) || COMPASS_POINTS.contains(&w.0.as_str()) || AGE_WORDS.contains(&w.0.as_str()) || names(&w.0)) {
+        if words.is_empty() || words.len() > 3 || words.iter().any(|w| !(2..=3).contains(&w.0.chars().count()) || w.0.chars().all(|ch| matches!(ch, 'i' | 'v' | 'x')) || COMPASS_POINTS.contains(&w.0.as_str()) || AGE_WORDS.contains(&w.0.as_str()) || !self.data.lookup(&w.0).is_empty()) {
             return false;
         }
         let area = Self::area_parse(ctx, mark);
@@ -3148,8 +3193,8 @@ impl Matcher {
     ///   size limits (`MAX_PARTS`). Another row asked about that may put the caller's town elsewhere
     ///   (the caller's name with a place added, "Exampleton, Sampleshire", or a place the caller did
     ///   not write, "Exampleton Central, Exampleton, MO"), or two other rows that name the town,
-    ///   whatever their answer, whose areas are not one town ("Exampleton Central, MO" and
-    ///   "Exampleton Airport (IL)"), leave it asked about.
+    ///   whatever their answer, that write different things beside the name (`beside_name`:
+    ///   "Exampleton Central, MO" and "Exampleton Airport (IL)"), leave it asked about.
     fn named_loosened(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, answer: (Pick, Explained), lost: &[bool], query_lost: bool) -> (Pick, Explained) {
         let (pick, mut e) = answer;
         if e.outcome == Outcome::Match {
@@ -3226,34 +3271,17 @@ impl Matcher {
             return (Pick::Ambiguous(e.same.clone()), e);
         }
         // the other rows that name the town, in their name or their area, whatever their answer: two
-        // whose areas are not one place may put the town in two places ("Exampleton Central, MO"
-        // and "Exampleton Airport, IL"). A mark that reads as a region or a country is area
-        // ("Exampleton Central (MO)"). With no country, each area is read by the one its row shows.
-        let mut areas: Vec<(String, Option<&str>)> = (0..rows.len())
+        // that write different things beside the name may put the town in two places ("Exampleton
+        // Central, MO" and "Exampleton Airport (IL)")
+        let mut beside: Vec<String> = (0..rows.len())
             .filter(|&i| i != only && keys.iter().position(|k| *k == keys[i]) == Some(i) && e.rows[i].reasons != ["control"])
-            .filter_map(|i| {
-                let (text, first, _) = &read[i];
-                let after = rest(text);
-                let after = after.trim();
-                if !holds(name, &self.name_words(&self.without_short_codes(first))) && !holds(name, &self.name_words(after)) {
-                    return None;
-                }
-                let mark = Self::name_and_mark(first).map(|(_, mark)| mark).filter(|mark| {
-                    let area = Self::area_parse(ctx, mark);
-                    !area.countries.is_empty() || !self.region_ids(&area, true).is_empty()
-                });
-                let shown = if ctx.cc.is_some() { None } else { Some(self.row_countries(text)).filter(|c| c.len() == 1).map(|c| c[0]) };
-                Some((mark.into_iter().chain(Some(after)).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "), shown))
-            })
+            .filter(|&i| holds(name, &self.name_words(&self.without_short_codes(&read[i].1))) || holds(name, &self.name_words(&rest(&read[i].0))))
+            .map(|i| self.beside_name(&read[i].0))
+            .filter(|t| !t.is_empty())
             .collect();
-        areas.sort();
-        areas.dedup();
-        // read as towns: one town's stations may each have their own postcode
-        let areas: Vec<Components> = areas
-            .iter()
-            .map(|(a, shown)| Components { postcode: None, ..if shown.is_some() { Self::area_parse(&self.ctx(*shown), a) } else { Self::area_parse(ctx, a) } })
-            .collect();
-        let split = areas.iter().enumerate().any(|(j, a)| areas[j + 1..].iter().any(|b| !matches!(self.area_fit(a, b, true), Area::Fits { .. })));
+        beside.sort();
+        beside.dedup();
+        let split = beside.len() > 1;
         if !split {
             e.prefer_on_read = Some(only);
         }

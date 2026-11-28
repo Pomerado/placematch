@@ -122,9 +122,11 @@ caller's street, if given, is `ambiguous`. A town's own row beside its stations,
 and a short mark in parentheses that names nothing (`Exampleton (Any)`), is a row a read may take
 for a caller who typed the town alone, when the answer asks only because other rows hold the name
 (not for a row set aside for its country, or several places), it is the only row of the name with a
-mark and adds no place, and no other row asked about, or two rows that name the town whatever their
-answer, put the town elsewhere; a write asks. The mark is held to a length (up to three words of two
-or three letters), not a list, so a short mark the dictionaries do not know may still name something. A site control is never a place:
+mark and adds no place, no other row asked about puts the town elsewhere, and no two rows that name
+the town, whatever their answer, write different things beside the name (after a comma, in
+brackets, after a spaced dash or slash, or a closing capitals code); a write asks. The mark is held
+to a length (up to three words of two or three letters, none a dictionary word), not a list, so a
+short mark the dictionaries do not know may still name something. A site control is never a place:
 a row that holds the caller's whole text and otherwise only control words (`See more results for
 ...`, `Search "..."`); a row that adds a name (`Old Town Example Park`) is not a control. A dash
 with a space on each side separates a row's name as a comma does only before an address (a house
