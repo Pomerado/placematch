@@ -812,9 +812,9 @@ fn a_row_holding_the_callers_place_name_or_held_by_it_is_asked_about() {
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
 }
 
-/// A town's own row beside its stations, the town's name and a mark in parentheses ("Exampleton
-/// (Any)"), is the row a read may take for a caller who typed the town, when the answer asks and no
-/// two places fit: the one such row of the caller's name. A write still asks.
+/// A town's own row beside its stations, the town's name and a short mark in parentheses
+/// ("Exampleton (Any)"), is the row a read may take for a caller who typed the town, when the answer
+/// asks only because other rows hold the name, and no two places fit. A write still asks.
 #[test]
 fn a_towns_one_row_for_the_whole_town_is_the_row_a_read_takes() {
     let m = Matcher::new();
@@ -827,30 +827,39 @@ fn a_towns_one_row_for_the_whole_town_is_the_row_a_read_takes() {
     // its stations each name the town after a comma, with no country to read them by
     let e = explain_in(&m, None, "Exampleton", &["Exampleton (Any)", "Exampleton Central, Exampleton", "Sample Road, Exampleton"]);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
-    // a mark of words the parser keeps, and a caller's area the row holds in full
-    let e = explain(&m, "Exampleton", &["Exampleton Central", "Exampleton (all stations)", "Sample Exampleton"]);
-    assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![1, 2], Some(1)));
-    let e = explain(&m, "Exampleton, IL", &["Exampleton (Any), IL", "Exampleton (Any), MO", "Exampleton Central, IL"]);
-    assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 2], Some(0)));
     // the row alone is the town, as before
     let e = explain(&m, "Exampleton", &["Exampleton (Any)", "Exampleton Central"]);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(0)));
-    // no row a read may take: two such rows, another row of the name that may be another town, a
-    // row that leaves out the caller's area, another town's row, and a caller who named a venue
-    let none_preferred: [(&str, &[&str]); 5] = [
-        ("Exampleton", &["Exampleton (Any)", "Exampleton (all stations)", "Sample Exampleton"]),
-        ("Exampleton", &["Exampleton (Any)", "Exampleton, Sampleshire", "Exampleton Central"]),
-        ("Exampleton, Sampleshire", &["Exampleton (Any)", "Exampleton Central"]),
-        ("Exampleton-on-Sea", &["Exampleton (Any)", "Exampleton Central"]),
-        ("Sampleton Station", &["Sampleton Station, Sample Line, Sampleton, CT", "Sampleton Station (Sample Line)", "Old Sampleton Station, Old Sampleton, CT"]),
+    // no row a read may take: two rows of the name with a mark, another row that may put the town
+    // elsewhere, another town's row, and a caller who named a venue
+    let none_preferred: [(Option<&str>, &str, &[&str]); 6] = [
+        (None, "Exampleton", &["Exampleton (Any)", "Exampleton (all stations)", "Sample Exampleton"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Exampleton (Bus Station)", "Sample Exampleton"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Exampleton, Sampleshire", "Exampleton Central"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Exampleton Central, Exampleton, MO", "Exampleton Central, Exampleton, IL"]),
+        (None, "Exampleton-on-Sea", &["Exampleton (Any)", "Exampleton Central"]),
+        (Some("US"), "Sampleton Station", &["Sampleton Station, Sample Line, Sampleton, CT", "Sampleton Station (Sample Line)", "Old Sampleton Station, Old Sampleton, CT"]),
     ];
-    for (q, rows) in none_preferred {
-        let e = explain(&m, q, rows);
+    for (country, q, rows) in none_preferred {
+        let e = explain_in(&m, country, q, rows);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None), "{} {:?}", q, rows);
     }
-    // a parenthesis that says which place or which part is no mark for the whole town
-    for mark in ["Exampleton (IL)", "Exampleton (Gate B)", "Exampleton (Airport)", "Exampleton (II)", "Exampleton (North)"] {
-        let e = explain(&m, "Exampleton", &[mark, "Exampleton Central", "Sample Exampleton"]);
+    // a mark that names a code, a part, a status or another place is no mark for the whole town
+    for (country, mark) in [
+        (Some("US"), "Exampleton (IL)"),
+        (None, "Exampleton (Texas)"),
+        (None, "Exampleton (Sampleshire)"),
+        (Some("GB"), "Exampleton (Docks)"),
+        (Some("GB"), "Exampleton (Main Station)"),
+        (Some("US"), "Exampleton (Gate B)"),
+        (Some("US"), "Exampleton (Stn)"),
+        (Some("US"), "Exampleton (Old)"),
+        (Some("US"), "Exampleton (II)"),
+        (Some("US"), "Exampleton (North)"),
+    ] {
+        let e = explain_in(&m, country, "Exampleton", &[mark, "Exampleton Central", "Sample Exampleton"]);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None), "{}", mark);
     }
+    let e = explain_in(&m, None, "EXAMPLETON", &["EXAMPLETON (EXA)", "EXAMPLETON CENTRAL", "SAMPLE EXAMPLETON"]);
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
 }
