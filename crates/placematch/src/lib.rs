@@ -3148,7 +3148,9 @@ impl Matcher {
     /// What a row writes beside its name that may say where it is, folded, so two rows that write it
     /// alike give the same text: its text after the first comma, in brackets, after a spaced dash or
     /// a slash, and a closing word of two or three capitals in a part not all in capitals
-    /// ("Exampleton Central MO"). A transport place's code is not part of it.
+    /// ("Exampleton Central MO"). A transport place's code is not part of it. Other text after the
+    /// name with no comma before it ("Exampleton Central MO 63101") and text after a bracket left
+    /// open are not read.
     fn beside_name(&self, text: &str) -> String {
         let (first, after) = text.split_once(',').unwrap_or((text, ""));
         let first = self.without_short_codes(first);
@@ -3195,12 +3197,12 @@ impl Matcher {
     /// A mark in parentheses that may name nothing of its own, as a site marks a town's row for all
     /// its stations ("(Any)"): a short mark the address reading leaves out (at most three words of
     /// two or three letters, as `parse` drops a parenthesized article), in lower or mixed case, with
-    /// no digit, Roman numeral, compass or age word, no word the address dictionaries know in any
-    /// sense, and no country or region the address reading finds in it by the texts' country (with
-    /// none given, no region is checked). So a code ("(EXA)", "(IL)"), a part ("(Gate B)", "(Stn)",
-    /// "(Rd)", "(Mid)", "(Co)"), a longer word ("(Docks)", "(Texas)") or an age word ("(Old)") is
-    /// none. The length is the limit, not a list: a short mark the dictionaries do not know may still
-    /// name something ("(Air)").
+    /// no digit, numeral of i, v and x, compass or age word, no word the address dictionaries know in
+    /// any sense, and no country or region the address reading finds in it by the texts' country
+    /// (with none given, no region is checked). So a code ("(EXA)", "(IL)"), a part ("(Gate B)",
+    /// "(Stn)", "(Rd)", "(Mid)", "(Co)"), a longer word ("(Docks)", "(Texas)") or an age word
+    /// ("(Old)") is none. The length is the limit, not a list: a short mark the dictionaries do not
+    /// know may still name something ("(Air)").
     fn whole_place_mark(&self, ctx: &Ctx, mark: &str) -> bool {
         if mark.chars().any(|ch| ch.is_numeric()) || !mark.chars().any(|ch| ch.is_lowercase()) {
             return false;

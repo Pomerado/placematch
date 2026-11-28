@@ -266,8 +266,12 @@ Sampleshire"), or when two other rows that name the town, whatever their answer,
 things beside the name: after a comma, in brackets, after a spaced dash or a slash, or a closing
 code of two or three capitals ("Exampleton Central, MO" and "Exampleton Airport (IL)"). A
 transport place's code is not counted. So one town's stations written with two postcodes or two
-line names get no preference either. The mark is held to a length, not a list: at most three words
-of two or three letters each, not all capitals, with no digit, Roman numeral, compass or age word
+line names get no preference either. Text after the name with no comma before it, other than a
+closing capitals code, is not read as beside the name: stations in two places written that way
+("Exampleton Central MO 63101" and "Exampleton Airport IL 62701", or a row cut off inside a
+bracket) still leave the town's row for a read. The mark is held to a length, not a list: at most
+three words of two or three letters each, not all capitals, with no digit, numeral of i, v and x,
+compass or age word
 ("(Old)"), no word the address dictionaries know in any sense ("(Stn)", "(Rd)", "(Mid)", "(Co)"),
 and no country or region the address reading finds in it by the texts' country (with no country,
 no region is checked). So a code in capitals ("(EXA)", "(IL)"), a part ("(Gate B)") or a longer
