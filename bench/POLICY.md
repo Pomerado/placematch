@@ -120,14 +120,17 @@ name and goes on (`Example Park Ferry Terminal`) is another place. When no row i
 holds (`Exampleton Central` for `Exampleton Central Station`), in the caller's area and on the
 caller's street, if given, is `ambiguous`. A town's own row beside its stations, the town's name
 and a short mark in parentheses that names nothing (`Exampleton (Any)`), is a row a read may take
-for a caller who typed the town, when the answer asks only because other rows hold the name, no two
-places fit and it is the only row of the name with a mark; a write asks. A site control is never a place:
+for a caller who typed the town alone, when the answer asks only because other rows hold the name
+(not for a row set aside for its country, or several places), it is the only row of the name with a
+mark and adds no place, and no other row asked about, or two rows that name the town whatever their
+answer, put the town elsewhere; a write asks. The mark is held to a length (up to three words of two
+or three letters), not a list, so a short mark the dictionaries do not know may still name something. A site control is never a place:
 a row that holds the caller's whole text and otherwise only control words (`See more results for
 ...`, `Search "..."`); a row that adds a name (`Old Town Example Park`) is not a control. A dash
 with a space on each side separates a row's name as a comma does only before an address (a house
 number and street, a postcode, or a town the caller gave); otherwise it is part of the name
 (`Example Stadium - Gate A` is another place). A part of a place named before the caller's name
-(`Terminal 2 — Example Airport`) is that part. A transport place's three-letter code in parentheses
+(`Terminal 2 — Example Airport`) is that part (asked about when no row is the place). A transport place's three-letter code in parentheses
 (`Example Airport (EXA)`) is not part of the name; codes that differ name two places. A row whose first part names a venue by a place-type word the caller did
 not write is that venue, not a place in a town the caller typed alone.
 

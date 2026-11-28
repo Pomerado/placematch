@@ -3107,13 +3107,15 @@ impl Matcher {
         (!head.is_empty() && !mark.is_empty() && !head.contains(['(', ')'])).then_some((head, mark))
     }
 
-    /// A mark in parentheses that names nothing of its own, as a site marks a town's row for all its
-    /// stations ("(Any)"): a short mark the address reading leaves out (at most three words of two
-    /// or three letters, as `parse` drops a parenthesized article), in lower or mixed case, with no
-    /// Roman numeral, compass or age word, no word the address dictionaries know as a street, place,
-    /// building, unit, level, entrance, staircase or qualifier word, and no country or region of the
-    /// texts' country. So a code ("(EXA)", "(IL)"), a part ("(Gate B)", "(Stn)", "(Rd)", "(Docks)")
-    /// or another place ("(Old)", "(Texas)") is none.
+    /// A mark in parentheses that may name nothing of its own, as a site marks a town's row for all
+    /// its stations ("(Any)"): a short mark the address reading leaves out (at most three words of
+    /// two or three letters, as `parse` drops a parenthesized article), in lower or mixed case, with
+    /// no digit, Roman numeral, compass or age word, no word the address dictionaries know as a
+    /// street, place, building, unit, level, entrance, staircase or qualifier word, and no country or
+    /// region the address reading finds in it by the texts' country (with none given, no region is
+    /// checked). So a code ("(EXA)", "(IL)"), a part ("(Gate B)", "(Stn)", "(Rd)"), a longer word
+    /// ("(Docks)", "(Texas)") or an age word ("(Old)") is none. The length is the limit, not a list:
+    /// a short mark the dictionaries do not know may still name something ("(Air)").
     fn whole_place_mark(&self, ctx: &Ctx, mark: &str) -> bool {
         use data::Class::*;
         if mark.chars().any(|ch| ch.is_numeric()) || !mark.chars().any(|ch| ch.is_lowercase()) {
@@ -3137,15 +3139,17 @@ impl Matcher {
     ///   Central Terminal", or "Exampleton Central" for "Exampleton Central Station". A row in
     ///   another area, on another street than one the caller typed, or with another short code
     ///   ("(EXB)" for "(EXA)") is still another place.
-    /// - When it asks, no two places fit and the caller named a town (no place-type word in the
+    /// - When it asks only because rows hold the name (`place_name_variant` or `place_unconfirmed`,
+    ///   no row set aside for its country) and the caller named a town (no place-type word in the
     ///   name), the one row of the caller's name and then a mark in parentheses is the row a read
-    ///   may take (`prefer_on_read`) when it is a row of the caller's place, the mark names nothing of
-    ///   its own (`whole_place_mark`: "Exampleton (Any)" for "Exampleton"), it adds no place the
-    ///   caller did not write and holds the caller's area, if any, in full, and neither it nor the
-    ///   caller's text lost a number or unit word to the size limits (`MAX_PARTS`). Another row asked
-    ///   about that may put the caller's town elsewhere (the caller's name with a place added,
-    ///   "Exampleton, Sampleshire", or a place the caller did not write, "Exampleton Central,
-    ///   Exampleton, MO") leaves it asked about.
+    ///   may take (`prefer_on_read`) when it is a row of the caller's place, its mark may name nothing
+    ///   of its own (`whole_place_mark`: "Exampleton (Any)" for "Exampleton"), it adds no place the
+    ///   caller did not write, and neither it nor the caller's text lost a number or unit word to the
+    ///   size limits (`MAX_PARTS`). Another row asked about that may put the caller's town elsewhere
+    ///   (the caller's name with a place added, "Exampleton, Sampleshire", or a place the caller did
+    ///   not write, "Exampleton Central, Exampleton, MO"), or two other rows that name the town,
+    ///   whatever their answer, whose areas are not one town ("Exampleton Central, MO" and
+    ///   "Exampleton Airport (IL)"), leave it asked about.
     fn named_loosened(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, answer: (Pick, Explained), lost: &[bool], query_lost: bool) -> (Pick, Explained) {
         let (pick, mut e) = answer;
         if e.outcome == Outcome::Match {
@@ -3196,9 +3200,11 @@ impl Matcher {
             e = Explained::ambiguous(held, vec!["place_name_variant"], std::mem::take(&mut e.rows));
         }
         // a read takes a whole place's row only for a caller who named a town, not a venue by a
-        // place-type word ("Example Station")
+        // place-type word ("Example Station"), and only when the answer asks because other rows
+        // hold the name: not for a row set aside for its country, or for several places
         let venue = name.iter().any(|w| self.data.lookup(&w.0).iter().any(|x| x.class == data::Class::Place));
-        if venue || query_lost || e.prefer_on_read.is_some() || e.reasons.contains(&"several_places") {
+        let by_name = e.reasons.iter().all(|r| matches!(*r, "place_name_variant" | "place_unconfirmed")) && !e.rows.iter().any(|r| r.reasons.contains(&"country"));
+        if venue || query_lost || e.prefer_on_read.is_some() || !by_name {
             return (Pick::Ambiguous(e.same.clone()), e);
         }
         // the rows of the caller's name and a mark, whatever the mark, not in another area, one per
@@ -3214,11 +3220,41 @@ impl Matcher {
         let caller_area = words_of(&rest(query));
         let written: Vec<String> = name.iter().map(|w| w.0.clone()).chain(caller_area.iter().cloned()).collect();
         let adds_none = |i: usize| words_of(&rest(&read[i].0)).iter().all(|k| written.contains(k));
-        let ca = read[only].2.as_ref().expect("in the caller's area");
-        let in_area = !lost[only] && adds_none(only) && (caller_area.is_empty() || self.area_fit(&qa, ca, false) == (Area::Fits { full: true }));
         // another row asked about that may put the caller's town elsewhere
         let elsewhere = e.same.iter().any(|&i| i != only && e.rows[i].reasons.contains(&"place_unconfirmed") && (!adds_none(i) || self.name_relation(name, &self.name_words(&self.without_short_codes(&read[i].1))) == 2));
-        if whole && in_area && !elsewhere {
+        if !whole || lost[only] || !adds_none(only) || elsewhere {
+            return (Pick::Ambiguous(e.same.clone()), e);
+        }
+        // the other rows that name the town, in their name or their area, whatever their answer: two
+        // whose areas are not one place may put the town in two places ("Exampleton Central, MO"
+        // and "Exampleton Airport, IL"). A mark that reads as a region or a country is area
+        // ("Exampleton Central (MO)"). With no country, each area is read by the one its row shows.
+        let mut areas: Vec<(String, Option<&str>)> = (0..rows.len())
+            .filter(|&i| i != only && keys.iter().position(|k| *k == keys[i]) == Some(i) && e.rows[i].reasons != ["control"])
+            .filter_map(|i| {
+                let (text, first, _) = &read[i];
+                let after = rest(text);
+                let after = after.trim();
+                if !holds(name, &self.name_words(&self.without_short_codes(first))) && !holds(name, &self.name_words(after)) {
+                    return None;
+                }
+                let mark = Self::name_and_mark(first).map(|(_, mark)| mark).filter(|mark| {
+                    let area = Self::area_parse(ctx, mark);
+                    !area.countries.is_empty() || !self.region_ids(&area, true).is_empty()
+                });
+                let shown = if ctx.cc.is_some() { None } else { Some(self.row_countries(text)).filter(|c| c.len() == 1).map(|c| c[0]) };
+                Some((mark.into_iter().chain(Some(after)).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "), shown))
+            })
+            .collect();
+        areas.sort();
+        areas.dedup();
+        // read as towns: one town's stations may each have their own postcode
+        let areas: Vec<Components> = areas
+            .iter()
+            .map(|(a, shown)| Components { postcode: None, ..if shown.is_some() { Self::area_parse(&self.ctx(*shown), a) } else { Self::area_parse(ctx, a) } })
+            .collect();
+        let split = areas.iter().enumerate().any(|(j, a)| areas[j + 1..].iter().any(|b| !matches!(self.area_fit(a, b, true), Area::Fits { .. })));
+        if !split {
             e.prefer_on_read = Some(only);
         }
         (Pick::Ambiguous(e.same.clone()), e)

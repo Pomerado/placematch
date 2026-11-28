@@ -827,20 +827,42 @@ fn a_towns_one_row_for_the_whole_town_is_the_row_a_read_takes() {
     // its stations each name the town after a comma, with no country to read them by
     let e = explain_in(&m, None, "Exampleton", &["Exampleton (Any)", "Exampleton Central, Exampleton", "Sample Road, Exampleton"]);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
+    // its stations with their codes, in one state, or in one town under their own postcodes
+    for (country, rows) in [
+        (Some("US"), &["Exampleton (Any)", "Exampleton Central (EXC)", "Exampleton Airport (EXA)", "Sample Exampleton"][..]),
+        (Some("US"), &["Exampleton (Any)", "Exampleton Central, MO", "Sample Exampleton"]),
+        (None, &["Exampleton (Any)", "Exampleton Central, Exampleton, ON N6A 1A1", "Sample Exampleton, Exampleton, ON N6B 1A1"]),
+    ] {
+        let e = explain_in(&m, country, "Exampleton", rows);
+        assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)), "{:?}", rows);
+    }
     // the row alone is the town, as before
     let e = explain(&m, "Exampleton", &["Exampleton (Any)", "Exampleton Central"]);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(0)));
     // no row a read may take: two rows of the name with a mark, another row that may put the town
     // elsewhere, another town's row, and a caller who named a venue
-    let none_preferred: [(Option<&str>, &str, &[&str]); 6] = [
+    let none_preferred: &[(Option<&str>, &str, &[&str])] = &[
         (None, "Exampleton", &["Exampleton (Any)", "Exampleton (all stations)", "Sample Exampleton"]),
         (None, "Exampleton", &["Exampleton (Any)", "Exampleton (Bus Station)", "Sample Exampleton"]),
         (None, "Exampleton", &["Exampleton (Any)", "Exampleton, Sampleshire", "Exampleton Central"]),
         (None, "Exampleton", &["Exampleton (Any)", "Exampleton Central, Exampleton, MO", "Exampleton Central, Exampleton, IL"]),
         (None, "Exampleton-on-Sea", &["Exampleton (Any)", "Exampleton Central"]),
         (Some("US"), "Sampleton Station", &["Sampleton Station, Sample Line, Sampleton, CT", "Sampleton Station (Sample Line)", "Old Sampleton Station, Old Sampleton, CT"]),
+        // the answer asks because a row in another country may be the town
+        (Some("GB"), "Exampleton", &["Exampleton (Any)", "Exampleton, ON N6A 1A1"]),
+        (Some("CA"), "Exampleton", &["Exampleton (Any)", "Exampleton, IL 62704"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Exampleton, Sampleshire SW1A 1AA"]),
+        // stations that put the town in two places, however they write it and whatever their answer
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central, MO", "Exampleton Airport, IL"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central (MO)", "Exampleton Airport (IL)"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central - Exampleton, MO", "Exampleton Airport - Exampleton, IL"]),
+        (Some("GB"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central, Sampleshire", "Exampleton Airport, Otherfordshire"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central, Sampleshire", "Exampleton Airport, Otherfordshire"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Exampleton Central, Exampleton, ON N6A 1A1", "Exampleton Airport, Exampleton, BC V6B 1A1"]),
+        (None, "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Sample Rd, Exampleton, MO", "Sample Ave, Exampleton, IL"]),
+        (Some("US"), "Exampleton", &["Exampleton (Any)", "Sample Exampleton", "Sample Rd, Exampleton, MO", "Sample Ave, Exampleton, IL"]),
     ];
-    for (country, q, rows) in none_preferred {
+    for &(country, q, rows) in none_preferred {
         let e = explain_in(&m, country, q, rows);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None), "{} {:?}", q, rows);
     }

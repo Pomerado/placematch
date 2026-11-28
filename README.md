@@ -232,7 +232,7 @@ A dash with a space on each side separates a row's name from what follows, as a 
 when what follows is an address: a house number and street ("Example Park — 12 Sample Plaza" is
 "Example Park, 12 Sample Plaza"), a postcode, or a town the caller gave ("Example Park — Exampleton,
 CA"). A part of a place before the caller's name ("Terminal 2 — Example Airport") is that part, not
-the place. Any other dash is part of the name: "Example Stadium - Gate A", "Example Inn - Airport"
+the place (asked about when no row is the place). Any other dash is part of the name: "Example Stadium - Gate A", "Example Inn - Airport"
 and "Example - Sample Stadium" are other places than "Example Stadium", "Example Inn" and
 "Example" (asked about when no row is the place), and a caller who types "Example - Sample Stadium"
 is that row. A transport place's
@@ -244,16 +244,24 @@ a part of the place ("(Gate B)").
 
 A site may list a town's own row beside its stations: the town's name and then a short mark in
 parentheses that the address reading leaves out ("Exampleton (Any)"), which a town typed alone
-already matches. When the answer asks only because other rows hold the name, no two places fit and
-the caller named a town (no place-type word such as "Station" or "Park" in the name), `prefer_on_read`
-names that row when it is the one row of the caller's name with any mark in parentheses: a read may
-take it, and a write still asks. The row must add no place the caller did not write, and hold the
-caller's area, if any, in full. Another row asked about that may put the town elsewhere
-("Exampleton, Sampleshire", or "Exampleton Central, Exampleton, MO" beside one in IL) leaves the
-answer asked about with no preference. A mark that names something is no such mark: a code in
-capitals ("(EXA)", "(IL)"), a number, a Roman numeral, a compass or age word ("(Old)"), a word the
-address dictionaries know as a street, place, building or unit word ("(Stn)", "(Rd)"), a country or
-region, or any longer word ("(Docks)", "(Texas)", "(all stations)").
+already matches. For a caller who typed a town alone (no place-type word such as "Station" or
+"Park" in the name), when the answer asks only because other rows hold the name (not because a row
+set aside for its country may be the place, and not for several places), `prefer_on_read` names
+that row when it is the one row of the caller's name with any mark in parentheses and adds no place
+the caller did not write: a read may take it, and a write still asks. There is no preference when
+another row asked about may put the town elsewhere ("Exampleton, Sampleshire"), or when two other
+rows that name the town, whatever their answer, put it in two places ("Exampleton Central, MO" and
+"Exampleton Airport, IL"; a mark that reads as a region, "(MO)", counts as a row's area, and
+postcodes do not count, as one town's stations may each have their own). The mark is held to a
+length, not a list: at most three words of two or three letters each, not all capitals, with no
+digit, Roman numeral, compass or age word ("(Old)"), no word the address dictionaries know as a
+street, place, building, unit, level, entrance, staircase or qualifier word ("(Stn)", "(Rd)"), and
+no country or region the address reading finds in it by the texts' country (with no country, none
+is checked). So a code in capitals ("(EXA)", "(IL)"), a part ("(Gate B)") or a longer word
+("(Docks)", "(Texas)", "(all stations)") is no such mark. A short mark the dictionaries do not
+know may still name something, such as another country's region, a part or a status; that row,
+alone of its kind beside the town's stations, is the row a read takes, as it already matches when
+listed alone.
 
 A town typed alone ("Munich") is compared as a town, in its other languages too ("München"). A row
 whose first part names a venue by a place-type word the caller did not write ("Example Station,
