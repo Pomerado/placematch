@@ -47,7 +47,8 @@ assert_eq!(e.notes, vec!["unit_not_listed"]); // type the unit into the site's o
   picker that takes the site's own first row of the place still learns that row leaves out the
   caller's unit.
 - `reasons`, for `ambiguous`: `several_places` (two places fit), `place_name_variant` (a row holds
-  the caller's place name with other words, so it may be the place), and, when no row is the place,
+  the caller's place name with other words, or the caller's name holds the row's, so it may be the
+  place), and, when no row is the place,
   the near rows: `unit_not_given` (a unit the caller did not give), `postcode_differs` (the caller's
   number, street and town under another postcode in the same area; for a UK postcode, the same
   district, such as "W1D"), `number_not_listed` (the caller's street with no
@@ -214,7 +215,13 @@ name decides:
   in California or in Canada);
 - a row that holds the caller's words in order with others added before or between them ("The
   Example Park", or a venue under its full name) is `ambiguous`: it may be the place;
-- a row that starts with the name and goes on ("Example Park Ferry Terminal") is another place;
+- a row that starts with the name and goes on ("Example Park Ferry Terminal") is another place,
+  but when no row is the place or asked about, a row whose name holds every word of the caller's,
+  with words or a house number added anywhere ("Example Central Terminal - Example Line" or "1
+  Example Central Terminal" for "Example Central Terminal"), or whose words the caller's name holds
+  ("Exampleton Central" for "Exampleton Central Station"), is asked about (`place_name_variant`)
+  when it is in the caller's area and on the caller's street, if given; a row whose short code
+  differs is still another place;
 - a site's control is never a place: a row that holds the caller's whole text and otherwise only
   control words ("See more results for ...", "Search "..."", "... (see more)"). A row that adds a
   name to the caller's text ("Old Town Example Park") is a row like any other;
@@ -233,6 +240,17 @@ as airport, station or terminal) is not part of the name, on either side; rows o
 codes differ name two places. Other parentheses stay part of the name: a Roman numeral ("(II)"), a
 state ("(IL)"), a compass abbreviation, a code beside another kind of name ("Example Bank (ATM)") or
 a part of the place ("(Gate B)").
+
+A site may list a town's own row beside its stations: the town's name and then a mark in
+parentheses ("Exampleton (Any)", "Exampleton (all stations)"). When the answer asks, no two places
+fit and the caller named a town (no place-type word such as "Station" or "Park" in the name), the
+one such row of the caller's name is offered and `prefer_on_read` names it: a read may take it, and
+a write still asks. The row must add no place the caller did not write, and hold the caller's
+area, if any, in full. Two such rows, or another row of the caller's name that may be in another
+place ("Exampleton, Sampleshire"), leave the answer asked about with no preference. A parenthesis that says which place or which part is no such mark: one in capitals
+when the name is not ("(IL)", "(ATM)", "(II)"), one with a number or a lone letter ("(Gate B)"), a
+compass word, a country or a region of the country the texts are read by, and a place-type word
+alone ("(Airport)").
 
 A town typed alone ("Munich") is compared as a town, in its other languages too ("München"). A row
 whose first part names a venue by a place-type word the caller did not write ("Example Station,

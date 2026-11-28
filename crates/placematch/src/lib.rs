@@ -103,7 +103,8 @@ pub enum Outcome {
 /// - `several_places`: two or more different places fit (the same street and number in two towns,
 ///   or a row that may be the caller's street in another place);
 /// - `place_name_variant`: the caller named a place, and a row holds the name with other words added
-///   (a venue under its longer official name), so it may be the place;
+///   (a venue under its longer official name), or, when no row is the place, holds every word of the
+///   name anywhere or only words of it, so it may be the place;
 /// - `place_unconfirmed`: the caller named a place, and a row with the name does not state the
 ///   caller's town or street, or (with no country given) adds a place the caller did not name
 ///   ("CA" may be California or Canada); a row giving the caller's town in another script whose
@@ -152,8 +153,10 @@ pub struct Explained {
     pub cross_script: bool,
     /// `ambiguous` between a same-name row and a row with the name in a longer form: the one row of
     /// them the site categorized, when exactly one is, the caller gave a town or postcode and every
-    /// such row holds it in full (or the exact name is only outside it). A read may take it; a write
-    /// still asks; with no area from the caller there is none.
+    /// such row holds it in full (or the exact name is only outside it); or, for a caller who named a
+    /// town, the one row of the town's name marked for the whole place ("Exampleton (Any)"). A read
+    /// may take it; a write still asks; with no area from the caller there is none, but for the
+    /// town's row.
     pub prefer_on_read: Option<usize>,
     /// Each row's verdict and reasons, by row index.
     pub rows: Vec<RowReport>,
@@ -3095,6 +3098,129 @@ impl Matcher {
         (Pick::Match(best), e)
     }
 
+    /// A row's first part as a site writes its row for a whole place, beside the place's own
+    /// stations or terminals: a name and then only a mark in parentheses ("Exampleton (Any)",
+    /// "Exampleton (all stations)"). Returns the name before the mark. A parenthesis that says which
+    /// of several places, or which part of one, is no such mark: one in capitals when the name is not
+    /// ("(EXA)", "(IL)", "(ATM)", "(II)"), one with a number or a lone letter ("(Gate B)"), a Roman
+    /// numeral, a compass word, a country or a region of the texts' country, and a place-type word
+    /// alone ("(Airport)").
+    fn whole_place_name<'t>(&self, ctx: &Ctx, first: &'t str) -> Option<&'t str> {
+        let body = first.trim().strip_suffix(')')?;
+        let open = body.rfind('(')?;
+        let (head, mark) = (body[..open].trim(), body[open + 1..].trim());
+        let capitals = |s: &str| s.chars().any(|ch| ch.is_alphabetic()) && !s.chars().any(|ch| ch.is_lowercase());
+        if head.is_empty() || head.contains(['(', ')']) || mark.chars().any(|ch| ch.is_numeric()) || (capitals(mark) && !capitals(head)) {
+            return None;
+        }
+        let words = self.name_words(mark);
+        let is = |w: &str, class: data::Class| self.data.lookup(w).iter().any(|e| e.class == class);
+        if words.is_empty()
+            || words.iter().any(|w| w.0.chars().count() < 2 || w.0.chars().all(|ch| matches!(ch, 'i' | 'v' | 'x')) || COMPASS_POINTS.contains(&w.0.as_str()) || is(&w.0, data::Class::Directional))
+            || words.iter().all(|w| is(&w.0, data::Class::Place))
+        {
+            return None;
+        }
+        let area = Self::area_parse(ctx, mark);
+        (area.countries.is_empty() && self.region_ids(&area, true).is_empty()).then_some(head)
+    }
+
+    /// The final answer for a caller who named a place (`place_name`), loosened where it takes no row
+    /// and never tightened: a match stays as it is. It reads the answer every country and reading
+    /// gave, so neither weighs it.
+    /// - With no row asked about, the rows whose name holds every word of the caller's place name,
+    ///   or whose words the caller's name holds, are asked about (`place_name_variant`): "Example
+    ///   Central Terminal - Example Line, 1 Example St" and "1 Example Central Terminal" for "Example
+    ///   Central Terminal", or "Exampleton Central" for "Exampleton Central Station". A row in
+    ///   another area, on another street than one the caller typed, or with another short code
+    ///   ("(EXB)" for "(EXA)") is still another place.
+    /// - When it asks, no two places fit and the caller's name names no venue by a place-type word,
+    ///   the one row that is the caller's name and then a mark for the whole place
+    ///   (`whole_place_name`: "Exampleton (Any)" for "Exampleton") is offered and
+    ///   is the row a read may take (`prefer_on_read`), when it adds no place the caller did not write
+    ///   and holds the caller's area, if any, in full, and neither it nor the caller's text was cut
+    ///   (`MAX_PARTS`). Another row of the caller's name that may be in another place ("Exampleton,
+    ///   Sampleshire") leaves it asked about.
+    fn named_loosened(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, answer: (Pick, Explained), lost: &[bool], query_lost: bool) -> (Pick, Explained) {
+        let (pick, mut e) = answer;
+        if e.outcome == Outcome::Match {
+            return (pick, e);
+        }
+        let mut ctx = self.ctx(country);
+        ctx.inferred = inferred && ctx.cc.is_some();
+        let ctx = &ctx;
+        let Some(name) = self.place_name(query, &parse::parse(ctx, query)) else { return (pick, e) };
+        let name = name.as_slice();
+        let rest = |s: &str| -> String { s.splitn(2, ',').nth(1).unwrap_or("").to_string() };
+        let qa = Self::area_parse(ctx, &rest(query));
+        let caller_street = !qa.street.is_empty() && (qa.house.is_some() || !qa.street_type.is_empty());
+        let eq = |a: &(String, Vec<u32>), b: &(String, Vec<u32>)| a.0 == b.0 || intersects(&a.1, &b.1);
+        let holds = |a: &[(String, Vec<u32>)], b: &[(String, Vec<u32>)]| !a.is_empty() && a.iter().all(|x| b.iter().any(|y| eq(x, y)));
+        let query_codes = self.short_codes(query.split(',').next().unwrap_or(""));
+        let named = |reasons: &[&str]| reasons == ["place_name"];
+        // each row's text as a name is compared with it, its first part, and its area when that is
+        // not another place's: in the caller's area and on the caller's street, if given
+        let read: Vec<(String, String, Option<Components>)> = rows
+            .iter()
+            .map(|row| {
+                let c = self.named_row(ctx, row.text, name, &qa).0.into_owned();
+                let first = c.split(',').next().unwrap_or("").to_string();
+                let ca = Self::area_parse(ctx, &rest(&c));
+                let street_differs = caller_street && !ca.street.is_empty() && (!self.street_eq(&qa, &ca) || matches!((&qa.house, &ca.house), (Some(x), Some(y)) if x != y));
+                let fits = self.area_fit(&qa, &ca, false) != Area::Fail && !street_differs;
+                (c, first, fits.then_some(ca))
+            })
+            .collect();
+        if e.outcome == Outcome::None {
+            let held: Vec<usize> = (0..rows.len())
+                .filter(|&i| {
+                    let (_, first, area) = &read[i];
+                    let row_codes = self.short_codes(first);
+                    let codes_differ = !query_codes.is_empty() && !row_codes.is_empty() && !row_codes.iter().any(|k| query_codes.contains(k));
+                    let words = self.name_words(&self.without_short_codes(self.whole_place_name(ctx, first).unwrap_or(first)));
+                    named(&e.rows[i].reasons) && area.is_some() && !codes_differ && (holds(name, &words) || holds(&words, name))
+                })
+                .collect();
+            if held.is_empty() {
+                return (pick, e);
+            }
+            for &i in &held {
+                e.rows[i] = RowReport { verdict: Verdict::Unknown, reasons: vec!["place_name_variant"], notes: vec![] };
+            }
+            e = Explained::ambiguous(held, vec!["place_name_variant"], std::mem::take(&mut e.rows));
+        }
+        // a read takes a whole place's row only for a caller who named a town, not a venue by a
+        // place-type word ("Example Station")
+        let venue = name.iter().any(|w| self.data.lookup(&w.0).iter().any(|x| x.class == data::Class::Place));
+        if venue || query_lost || e.prefer_on_read.is_some() || e.reasons.contains(&"several_places") {
+            return (Pick::Ambiguous(e.same.clone()), e);
+        }
+        // the rows asked about or another place's by name alone that are the caller's name and a
+        // mark for the whole place, not in another area, one per text
+        let open = |i: usize| e.same.contains(&i) || named(&e.rows[i].reasons);
+        let mut whole: Vec<usize> = (0..rows.len()).filter(|&i| open(i) && read[i].2.is_some() && self.whole_place_name(ctx, &read[i].1).map_or(false, |head| self.name_relation(name, &self.name_words(head)) == 2)).collect();
+        let keys: Vec<String> = rows.iter().map(|r| text_key(r.text)).collect();
+        whole.retain(|&i| keys.iter().position(|k| *k == keys[i]) == Some(i));
+        let &[only] = whole.as_slice() else { return (Pick::Ambiguous(e.same.clone()), e) };
+        let ca = read[only].2.as_ref().expect("in the caller's area");
+        let keys_of = |t: &str| -> Vec<String> { self.name_words(t).into_iter().map(|w| w.0).collect() };
+        let caller_area = keys_of(&rest(query));
+        let adds_none = keys_of(&rest(&read[only].0)).iter().all(|k| caller_area.contains(k));
+        let in_area = !lost[only] && adds_none && (caller_area.is_empty() || self.area_fit(&qa, ca, false) == (Area::Fits { full: true }));
+        // another row of the caller's name that may be another place of the name
+        let elsewhere = e.same.iter().any(|&i| i != only && e.rows[i].reasons.contains(&"place_unconfirmed") && self.name_relation(name, &self.name_words(&self.without_short_codes(&read[i].1))) == 2);
+        if in_area && !elsewhere {
+            if !e.same.contains(&only) {
+                e.rows[only] = RowReport { verdict: Verdict::Unknown, reasons: vec!["place_name_variant"], notes: vec![] };
+                e.same.push(only);
+                e.same.sort();
+                e = Explained::ambiguous(std::mem::take(&mut e.same), [e.reasons.clone(), vec!["place_name_variant"]].concat(), std::mem::take(&mut e.rows));
+            }
+            e.prefer_on_read = Some(only);
+        }
+        (Pick::Ambiguous(e.same.clone()), e)
+    }
+
     /// A rejected candidate that may be the same street and number in another place, rejected for a
     /// reason that depends on fragile parsing. Picking would then risk a wrong pick: report ambiguity.
     fn has_shadow<S: AsRef<str>>(&self, q: &Components, cs: &[Components], cluster: &[usize], raw: &[S]) -> bool {
@@ -3587,7 +3713,8 @@ impl Matcher {
         let given = self.country_code(options.country);
         let inferred = if given.is_none() { self.infer_country(query, &texts) } else { None };
         let country = given.or(inferred.as_deref());
-        let (p, e) = self.st_second_read(|| self.decide_home(query, rows, country, inferred.is_some(), true), |r| r.1.outcome == Outcome::Match, |r| r.1.outcome == Outcome::None);
+        let read = self.st_second_read(|| self.decide_home(query, rows, country, inferred.is_some(), true), |r| r.1.outcome == Outcome::Match, |r| r.1.outcome == Outcome::None);
+        let (p, e) = self.named_loosened(query, rows, country, inferred.is_some(), read, &lost, query_lost);
         let mut e = Self::unless_cut(p, e, &lost, query_lost).1;
         e.unit = self.unit_as_written(query, country);
         e.inferred_country = inferred;
@@ -3605,7 +3732,9 @@ impl Matcher {
         let texts: Vec<&str> = rows.iter().map(|r| r.text).collect();
         let country = self.country_code(country);
         let inferred = if country.is_none() { self.infer_country(query, &texts) } else { None };
-        let (p, e) = self.st_second_read(|| self.decide_home(query, &rows, country.or(inferred.as_deref()), inferred.is_some(), false), |r| matches!(r.0, Pick::Match(_)), |r| matches!(r.0, Pick::None));
+        let country = country.or(inferred.as_deref());
+        let read = self.st_second_read(|| self.decide_home(query, &rows, country, inferred.is_some(), false), |r| matches!(r.0, Pick::Match(_)), |r| matches!(r.0, Pick::None));
+        let (p, e) = self.named_loosened(query, &rows, country, inferred.is_some(), read, &lost, query_lost);
         Self::unless_cut(p, e, &lost, query_lost).0
     }
 

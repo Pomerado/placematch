@@ -115,7 +115,13 @@ that does not state the caller's town or street is `ambiguous`, and so is a row 
 the caller did not name when no country is given (`CA` may be California or Canada). Same-name rows
 on two streets or in two towns (two branches) are two places: `ambiguous`. A row with the caller's
 words in order and others added before or between them is `ambiguous`; a row that starts with the
-name and goes on (`Example Park Ferry Terminal`) is another place. A site control is never a place:
+name and goes on (`Example Park Ferry Terminal`) is another place. When no row is the place or
+`ambiguous`, a row whose name holds every word of the caller's, or whose words the caller's name
+holds (`Exampleton Central` for `Exampleton Central Station`), in the caller's area and on the
+caller's street, if given, is `ambiguous`. A town's own row beside its stations, the town's name
+and a mark in parentheses (`Exampleton (Any)`), is a row a read may take for a caller who typed
+the town, when the answer is `ambiguous`, no two places fit and it is the only such row; a write
+asks. A site control is never a place:
 a row that holds the caller's whole text and otherwise only control words (`See more results for
 ...`, `Search "..."`); a row that adds a name (`Old Town Example Park`) is not a control. A dash
 with a space on each side separates a row's name as a comma does only before an address (a house

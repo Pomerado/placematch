@@ -71,7 +71,7 @@
 {"id": "w100", "country": "FR", "task": "pick", "query": "Paris", "candidates": ["Paris, TX"], "expected": "none", "accept": []}
 {"id": "w101", "country": "PT", "task": "pick", "query": "Lisbon", "candidates": ["Lisbon, ME"], "expected": "none", "accept": []}
 {"id": "w102", "country": "PT", "task": "pick", "query": "Lisbon", "candidates": ["Lisboa, Portugal"], "expected": "match", "accept": [0]}
-{"id": "w103", "country": "US", "task": "pick", "query": "Example Park", "candidates": ["Example Park View"], "expected": "none", "accept": []}
+{"id": "w103", "country": "US", "task": "pick", "query": "Example Park", "candidates": ["Example Park View"], "expected": "ambiguous", "accept": []}
 {"id": "w110", "country": "US", "task": "pick", "query": "1 Example St, Washington, IL", "candidates": ["1 Example St, Washington, WA"], "expected": "none", "accept": []}
 {"id": "w111", "country": "US", "task": "pick", "query": "12 Example St, Washington, Pennsylvania", "candidates": ["12 Example St, Washington, Washington"], "expected": "none", "accept": []}
 {"id": "w112", "country": "US", "task": "pick", "query": "1 Example St, Port Exampleton, PA", "candidates": ["1 Example St, Port, Exampleton 60000"], "expected": "none", "accept": []}
