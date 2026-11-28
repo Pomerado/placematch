@@ -245,41 +245,15 @@ A dash with a space on each side separates a row's name from what follows, as a 
 when what follows is an address: a house number and street ("Example Park — 12 Sample Plaza" is
 "Example Park, 12 Sample Plaza"), a postcode, or a town the caller gave ("Example Park — Exampleton,
 CA"). A part of a place before the caller's name ("Terminal 2 — Example Airport") is that part, not
-the place (asked about when no row is the place). Any other dash is part of the name: "Example Stadium - Gate A", "Example Inn - Airport"
-and "Example - Sample Stadium" are other places than "Example Stadium", "Example Inn" and
-"Example" (asked about when no row is the place), and a caller who types "Example - Sample Stadium"
-is that row. A transport place's
-three-letter code in parentheses ("Example International Airport (EXA)": a name holding a word such
-as airport, station or terminal) is not part of the name, on either side; rows or a caller whose
-codes differ name two places. Other parentheses stay part of the name: a Roman numeral ("(II)"), a
-state ("(IL)"), a compass abbreviation, a code beside another kind of name ("Example Bank (ATM)") or
-a part of the place ("(Gate B)").
-
-A site may list a town's own row beside its stations: the town's name and then a short mark in
-parentheses that the address reading leaves out ("Exampleton (Any)"), which a town typed alone
-already matches. For a caller who typed a name alone with no place-type word such as "Station" or
-"Park" (a town, or a brand), when the answer asks only because other rows hold the name (not
-because a row set aside for its country may be the place, and not for several places),
-`prefer_on_read` names that row when it is the one row of the caller's name with any mark in
-parentheses and adds no place the caller did not write: a read may take it, and a write still asks.
-There is no preference when another row asked about may put the town elsewhere ("Exampleton,
-Sampleshire"), or when two other rows that name the town, whatever their answer, write different
-things beside the name: after a comma, in brackets, after a spaced dash or a slash, or a closing
-code of two or three capitals ("Exampleton Central, MO" and "Exampleton Airport (IL)"). A
-transport place's code is not counted. So one town's stations written with two postcodes or two
-line names get no preference either. Text after the name with no comma before it, other than a
-closing capitals code, is not read as beside the name: stations in two places written that way
-("Exampleton Central MO 63101" and "Exampleton Airport IL 62701", or a row cut off inside a
-bracket) still leave the town's row for a read. The mark is held to a length, not a list: at most
-three words of two or three letters each, not all capitals, with no digit, numeral of i, v and x,
-compass or age word
-("(Old)"), no word the address dictionaries know in any sense ("(Stn)", "(Rd)", "(Mid)", "(Co)"),
-and no country or region the address reading finds in it by the texts' country (with no country,
-no region is checked). So a code in capitals ("(EXA)", "(IL)"), a part ("(Gate B)") or a longer
-word ("(Docks)", "(Texas)", "(all stations)") is no such mark. A short mark the dictionaries do
-not know may still name something, such as another country's region, a part, a status or a
-brand's branch; that row, alone of its kind beside the name's other rows, is the row a read takes,
-as it already matches when listed alone.
+the place (asked about when no other row is the place or asked about). Any other dash is part of the
+name: "Example Stadium - Gate A", "Example Inn - Airport" and "Example - Sample Stadium" are other
+places than "Example Stadium", "Example Inn" and "Example" (asked about when no other row is the
+place or asked about), and a caller who types "Example - Sample Stadium" is that row. A transport
+place's three-letter code in parentheses ("Example International Airport (EXA)": a name holding a
+word such as airport, station or terminal) is not part of the name, on either side; rows or a caller
+whose codes differ name two places. Other parentheses stay part of the name: a Roman numeral
+("(II)"), a state ("(IL)"), a compass abbreviation, a code beside another kind of name ("Example
+Bank (ATM)") or a part of the place ("(Gate B)").
 
 A town typed alone ("Munich") is compared as a town, in its other languages too ("München"). A row
 whose first part names a venue by a place-type word the caller did not write ("Example Station,

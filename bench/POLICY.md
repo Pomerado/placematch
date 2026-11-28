@@ -120,21 +120,13 @@ words in order and others added before or between them is `ambiguous`; a row tha
 name and goes on (`Example Park Ferry Terminal`) is another place. When no row is the place or
 `ambiguous`, a row whose name holds every word of the caller's, or whose words the caller's name
 holds (`Exampleton Central` for `Exampleton Central Station`), in the caller's area and on the
-caller's street, if given, is `ambiguous`. A town's own row beside its stations, the town's name
-and a short mark in parentheses that names nothing (`Exampleton (Any)`), is a row a read may take
-for a caller who typed the town alone, when the answer asks only because other rows hold the name
-(not for a row set aside for its country, or several places), it is the only row of the name with a
-mark and adds no place, no other row asked about puts the town elsewhere, and no two rows that name
-the town, whatever their answer, write different things beside the name (after a comma, in
-brackets, after a spaced dash or slash, or a closing capitals code); a write asks. The mark is held
-to a length (up to three words of two or three letters, none a dictionary word), not a list, so a
-short mark the dictionaries do not know may still name something. A site control is never a place:
+caller's street, if given, is `ambiguous`. A site control is never a place:
 a row that holds the caller's whole text and otherwise only control words (`See more results for
 ...`, `Search "..."`); a row that adds a name (`Old Town Example Park`) is not a control. A dash
 with a space on each side separates a row's name as a comma does only before an address (a house
 number and street, a postcode, or a town the caller gave); otherwise it is part of the name
 (`Example Stadium - Gate A` is another place). A part of a place named before the caller's name
-(`Terminal 2 — Example Airport`) is that part (asked about when no row is the place). A transport place's three-letter code in parentheses
+(`Terminal 2 — Example Airport`) is that part (asked about when no other row is the place or asked about). A transport place's three-letter code in parentheses
 (`Example Airport (EXA)`) is not part of the name; codes that differ name two places. A row whose first part names a venue by a place-type word the caller did
 not write is that venue, not a place in a town the caller typed alone.
 
