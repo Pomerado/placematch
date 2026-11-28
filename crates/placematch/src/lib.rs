@@ -3147,7 +3147,8 @@ impl Matcher {
     /// Central Station". The row must fit the caller's area (`Area::Fits`) and, when the caller typed
     /// a street, give that street: a row that may be in another area, that states no area or no
     /// street where the caller gave one, or with another short code ("(EXB)" for "(EXA)") is not
-    /// asked about. A name with a postcode alone ("Example Center, 94000") is not loosened.
+    /// asked about. A name and postcode the address reading takes as a street and number ("Example
+    /// Center, 94000") is not loosened; "Example Museum, 94000" is. `compare` is not loosened.
     fn named_loosened(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, answer: (Pick, Explained)) -> (Pick, Explained) {
         let (pick, e) = answer;
         if e.outcome != Outcome::None {
