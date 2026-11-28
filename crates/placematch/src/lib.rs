@@ -104,7 +104,8 @@ pub enum Outcome {
 ///   or a row that may be the caller's street in another place);
 /// - `place_name_variant`: the caller named a place, and a row holds the name with other words added
 ///   (a venue under its longer official name), or, when no row is the place or asked about, holds
-///   every word of the name anywhere or only words of it, so it may be the place;
+///   every word of the name anywhere or only words of it, in the caller's area and on the caller's
+///   street if given, so it may be the place;
 /// - `place_unconfirmed`: the caller named a place, and a row with the name does not state the
 ///   caller's town or street, or (with no country given) adds a place the caller did not name
 ///   ("CA" may be California or Canada); a row giving the caller's town in another script whose
@@ -3145,7 +3146,7 @@ impl Matcher {
     /// (`place_name_variant`): "Example Central Terminal - Example Line, 1 Example St" and "1 Example
     /// Central Terminal" for "Example Central Terminal", or "Exampleton Central" for "Exampleton
     /// Central Station". The row must fit the caller's area (`Area::Fits`) and, when the caller typed
-    /// a street, give that street: a row that may be in another area, that states no area or no
+    /// a street, give that street: a row that may be in another area, that states no town or no
     /// street where the caller gave one, or with another short code ("(EXB)" for "(EXA)") is not
     /// asked about. A name and postcode the address reading takes as a street and number ("Example
     /// Center, 94000") is not loosened; "Example Museum, 94000" is. `compare` is not loosened.
