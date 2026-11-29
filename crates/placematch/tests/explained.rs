@@ -783,6 +783,38 @@ fn a_part_that_may_be_a_unit_beside_the_callers_full_address_still_asks() {
     assert_eq!((e.outcome, e.index, e.same.clone()), (Outcome::Match, Some(0), vec![0]));
 }
 
+/// When no row is a named place or asked about, a row whose name holds every word of the caller's,
+/// with words or a house number added anywhere, or whose words the caller's name holds, is asked
+/// about rather than none: it may be the place. A match is never loosened.
+#[test]
+fn a_row_holding_the_callers_place_name_or_held_by_it_is_asked_about() {
+    let m = Matcher::new();
+    let terminal = [
+        "Example Central Terminal - Example Line, 1 Example St, Sample City, NY",
+        "1 Example Central Terminal, Sample City, NY",
+        "Example Central Station, Sample City, NY",
+    ];
+    for q in ["Example Central Terminal", "Example Central Terminal, Sample City, NY"] {
+        let e = explain(&m, q, &terminal);
+        assert_eq!((e.outcome, e.same.clone(), e.reasons.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], vec!["place_name_variant"], None), "{}", q);
+        assert_eq!(m.pick(q, &terminal, Some("US")), Pick::Ambiguous(vec![0, 1]));
+        assert_eq!(e.rows[2].verdict, Verdict::Different);
+    }
+    // a shorter name the caller's text holds
+    let station = ["Exampleton Central", "Sampleville Central", "Exampleton Airport"];
+    let e = explain(&m, "Exampleton Central Station", &station);
+    assert_eq!((e.outcome, e.same.clone(), e.reasons.clone()), (Outcome::Ambiguous, vec![0], vec!["place_name_variant"]));
+    // still another place: another town, another street than the caller's, another short code, and
+    // another state with no country given
+    assert_eq!(explain(&m, "Example Central Terminal, Sample City, NY", &["Example Central Terminal - Example Line, Otherton, NY"]).outcome, Outcome::None);
+    assert_eq!(explain(&m, "Example Park, Oak St, Exampleton, CA", &["Example Park Ferry Terminal, Elm St, Exampleton, CA"]).outcome, Outcome::None);
+    assert_eq!(explain(&m, "Example International Airport (EXA)", &["Example International Airport Hotel (EXB)"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, None, "Example Park, Exampleton, NY", &["Example Park Annex, Exampleton, TX"]).outcome, Outcome::None);
+    // and a row of the very name is still taken over one that holds it
+    let e = explain(&m, "Example Park, Exampleton, CA", &["Example Park Ferry Terminal, Exampleton, CA", "Example Park, 12 Sample Plaza, Exampleton, CA"]);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+}
+
 /// The site's one row at the caller's number and street, in the caller's state, under another
 /// town's name is asked about, and a read may take it when the caller gave no postcode or both give
 /// the same one; rows that add only a unit the caller did not give may be taken by a read too.
