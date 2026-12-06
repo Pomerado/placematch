@@ -30,8 +30,8 @@ test("a same-name pin beside a categorized venue asks; a read may take the venue
   assert.equal(e.outcome, "ambiguous");
   assert.deepEqual(e.reasons, ["place_name_variant"]);
   assert.equal(e.prefer_on_read, 1);
-  // with no area from the caller, a read asks too
-  assert.equal(m.pickExplained("example center", rows, { country: "US" }).prefer_on_read, null);
+  // with the name typed alone, a read may take the one row of that very name
+  assert.equal(m.pickExplained("example center", rows, { country: "US" }).prefer_on_read, 0);
 });
 
 test("near rows ask with their reason", () => {

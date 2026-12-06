@@ -155,13 +155,13 @@ pub struct Explained {
     pub cross_script: bool,
     /// `ambiguous` between a same-name row and a row with the name in a longer form: the one row of
     /// them the site categorized, when exactly one is, the caller gave a town or postcode and every
-    /// such row holds it in full (or the exact name is only outside it); with no area from the
-    /// caller there is none. Also, when no row is the caller's place: the site's one row under
-    /// another town's name (`place_unconfirmed`) when the caller gave no postcode or both give the
-    /// same one, or, for a caller who gave no unit and wrote only an address, when every row asked
-    /// about adds one and those rows, at most 16 different ones, are one place no row puts in
-    /// another state, the site's first of them that is the caller's place but for its unit. A read
-    /// may take it; a write still asks.
+    /// such row holds it in full (or the exact name is only outside it); for a name typed alone,
+    /// with no comma, the one row of that very name. Also, when no row is the caller's place: the
+    /// site's one row under another town's name (`place_unconfirmed`) when the caller gave no
+    /// postcode or both give the same one, or, for a caller who gave no unit and wrote only an
+    /// address, when every row asked about adds one and those rows, at most 16 different ones, are
+    /// one place no row puts in another state, the site's first of them that is the caller's place
+    /// but for its unit. A read may take it; a write still asks.
     pub prefer_on_read: Option<usize>,
     /// Each row's verdict and reasons, by row index.
     pub rows: Vec<RowReport>,
@@ -3113,6 +3113,11 @@ impl Matcher {
                     }
                 }
             }
+            // a name typed alone: a read may take its one row of that very name over rows that only
+            // hold the name
+            if exact.len() == 1 && unconfirmed.is_empty() && !query.contains(',') {
+                e.prefer_on_read = Some(exact[0].0);
+            }
             return (pick, e);
         }
         // a row of the caller's exact name the site categorized beside one it did not (a map pin
@@ -3718,7 +3723,18 @@ impl Matcher {
         ctx.inferred = inferred && ctx.cc.is_some();
         let q = parse::parse(&ctx, query);
         if let Some(name) = self.place_name(query, &q) {
-            return self.named_decide(&ctx, query, &name, rows);
+            let (p, e) = self.named_decide(&ctx, query, &name, rows);
+            // where no row is taken, a row whose whole text is the caller's (`text_key`) is the place,
+            // when it is the only such row: the caller typed the site's own label
+            let own: Vec<usize> = (0..rows.len()).filter(|&i| text_key(rows[i].text) == text_key(query)).collect();
+            return match own.as_slice() {
+                &[i] if !matches!(p, Pick::Match(_)) => {
+                    let mut reports = e.rows;
+                    reports[i] = RowReport { verdict: Verdict::Same, reasons: vec![], notes: vec![] };
+                    (Pick::Match(i), Explained { outcome: Outcome::Match, index: Some(i), same: vec![i], ..Explained::none(reports) })
+                }
+                _ => (p, e),
+            };
         }
         // a place's name and a postcode alone ("Example Center, 94000", "Example Center 94000") is
         // the name with the postcode as its area, not a house number
