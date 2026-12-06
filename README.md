@@ -217,6 +217,8 @@ province confirms the one meant.
 When the caller gives a place's name and no house number ("Example Park, Exampleton, CA"), the
 name decides:
 
+- a row whose whole text is the caller's, case, accents and spacing aside, is the place when it is
+  the only such row and no other row is taken: the caller typed the site's own row;
 - a row whose first part is the same name, word for word (Street for St), is the place, whatever
   street follows the name, when its area fits the caller's: the same town, the same state, province
   or region (a name and its code are one region: "Illinois" and "IL"; a city that is a region of
@@ -307,7 +309,9 @@ such as "Convention center"). When the caller gave a town or postcode, every suc
 exactly one of them is categorized and that one holds it in full, `prefer_on_read` names it: a picker reading the
 site may take it, and a write still asks. So does a categorized longer-name row that holds the
 caller's area in full when the exact name appears only outside it. With no area from the caller,
-a read asks as a write does. The longer row is preferred only when its name ends with the caller's name and the
+a read asks as a write does, but for a name typed alone, with no comma: there `prefer_on_read` names
+the one row of that very name, when no other row is that name and none is asked about for its
+area. Two rows of the very name ask with nothing for a read to take. The longer row is preferred only when its name ends with the caller's name and the
 words it adds before it are not compass, age or size words: "Jane Q. Example Convention Center" for
 "Example Center" may be preferred, but "The Example Park Hotel", "Jane Q. Example Park Suites" and
 "North Example Park" may be other places named after the caller's, so the answer stays `ambiguous`

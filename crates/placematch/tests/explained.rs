@@ -173,17 +173,19 @@ fn a_same_name_pin_beside_a_categorized_venue_asks_and_a_read_may_take_the_venue
     // the categorized one is preferred whichever it is
     let e = m.pick_explained(q, &[Row { text: PIN, categorized: true }, Row::from(VENUE)], &o);
     assert_eq!(e.prefer_on_read, Some(0));
-    // only when the caller gave a town or postcode: with no area, a read asks too
+    // only when the caller gave a town or postcode: for the name typed alone, a read may take the
+    // pin, the one row of that very name
     let e = m.pick_explained("example center", &[Row::from(PIN), Row { text: VENUE, categorized: true }], &o);
-    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
     // both or neither categorized: nothing to prefer
     for (a, b) in [(false, false), (true, true)] {
         let e = m.pick_explained(q, &[Row { text: PIN, categorized: a }, Row { text: VENUE, categorized: b }], &o);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
     }
-    // two towns, or a row with no town of its own: the rows may be two places, so nothing to prefer
+    // two towns, or a row with no town of its own: the rows may be two places, so the venue is not
+    // preferred (the name typed alone still has its one row of that very name)
     let e = m.pick_explained("example center", &[Row::from(PIN_ELSEWHERE), Row { text: VENUE, categorized: true }], &o);
-    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
     let e = m.pick_explained("example center, exampleton, ny", &[Row::from("Example Center, NY, USA"), Row { text: VENUE, categorized: true }], &o);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
     // a category never turns a match into anything else
@@ -200,11 +202,11 @@ fn a_read_prefers_a_longer_name_only_when_it_ends_with_the_callers_name() {
     let m = Matcher::new();
     let o = PickOptions { country: Some("US") };
     let hotel = Row { text: "The Example Park Hotel, 5 Sample Rd, Springfield, IL", categorized: true };
-    let e = m.pick_explained("example park, springfield, il", &[Row::from("Example Park, Springfield, IL"), hotel], &o);
+    let e = m.pick_explained("example park, springfield, il", &[Row::from("Example Park, Springfield, IL, USA"), hotel], &o);
     assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], None));
     let hotel = Row { text: "The Example Park Hotel, 5 Sample Rd, Shelbyville, IL", categorized: true };
     let e = m.pick_explained("example park", &[Row::from("Example Park, Springfield, IL"), hotel], &o);
-    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
     let after = [
         "Jane Q. Example Park Suites", "Jane Q. Example Park Towers", "The Jane Q. Example Park Residences", "Jane Q. Example Park Apartment Homes",
         "Jane Q. Example Park Zoo", "Jane Q. Example Park Pavilion", "Jane Q. Example Park Theater", "Jane Q. Example Park Club",
@@ -212,21 +214,21 @@ fn a_read_prefers_a_longer_name_only_when_it_ends_with_the_callers_name() {
     ];
     for name in after {
         let venue = format!("{}, 5 Sample Rd, Springfield, IL 62701", name);
-        for q in ["example park, springfield, il", "example park"] {
-            let e = m.pick_explained(q, &[Row::from("Example Park, Springfield, IL"), Row { text: &venue, categorized: true }], &o);
-            assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], None), "{} / {}", q, name);
+        for (q, prefer) in [("example park, springfield, il", None), ("example park", Some(0))] {
+            let e = m.pick_explained(q, &[Row::from("Example Park, Springfield, IL, USA"), Row { text: &venue, categorized: true }], &o);
+            assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], prefer), "{} / {}", q, name);
         }
     }
     // a direction or age word before the name may name another place ("North Example Park")
     for name in ["North Example Park", "Old Example Park", "Upper Example Park", "NE Example Park", "Little Example Park", "New Example Park"] {
         let venue = format!("{}, 5 Sample Rd, Springfield, IL 62701", name);
-        let e = m.pick_explained("example park, springfield, il", &[Row::from("Example Park, Springfield, IL"), Row { text: &venue, categorized: true }], &o);
+        let e = m.pick_explained("example park, springfield, il", &[Row::from("Example Park, Springfield, IL, USA"), Row { text: &venue, categorized: true }], &o);
         assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None), "{}", name);
     }
     let e = m.pick_explained("parc exemple, exempleville", &[Row::from("Parc Exemple, Exempleville, QC"), Row { text: "Vieux Parc Exemple, 5 Rue Modèle, Exempleville, QC", categorized: true }], &PickOptions { country: Some("CA") });
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
     // given names and initials before the name are fine, and so is a type word the caller typed
-    let e = m.pick_explained("example park, springfield, il", &[Row::from("Example Park, Springfield, IL"), Row { text: "Jane Q. Example Park, 5 Sample Rd, Springfield, IL 62701", categorized: true }], &o);
+    let e = m.pick_explained("example park, springfield, il", &[Row::from("Example Park, Springfield, IL, USA"), Row { text: "Jane Q. Example Park, 5 Sample Rd, Springfield, IL 62701", categorized: true }], &o);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(1)));
     let e = m.pick_explained("example memorial hospital, exampleton", &[Row::from("Example Memorial Hospital, Exampleton, NY"), Row { text: "Jane Q. Example Memorial Hospital, 5 Sample Rd, Exampleton, NY 10001", categorized: true }], &o);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(1)));
@@ -239,33 +241,35 @@ fn a_read_takes_the_venue_only_in_the_callers_area() {
     let m = Matcher::new();
     let o = PickOptions { country: Some("US") };
     let venue = Row { text: "Jane Q. Example Convention Center, 5 Sample Rd, Springfield, MO", categorized: true };
+    // with no area, a read takes the one row of the name typed alone instead
     for pin in ["Example Center, Springfield", "Example Center, Springfield, MO", "Example Center, Springfield, IL"] {
         let e = m.pick_explained("example center", &[Row::from(pin), venue], &o);
-        assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None), "{}", pin);
+        assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)), "{}", pin);
     }
-    let e = m.pick_explained("example center, springfield, mo", &[Row::from("Example Center, Springfield, MO"), venue], &o);
+    let e = m.pick_explained("example center, springfield, mo", &[Row::from("Example Center, Springfield, MO, USA"), venue], &o);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(1)));
     // the exact name only in another town (a borough of its own), the venue in the caller's
     let rows = [Row::from("Example Convention Center, Othertown, NY"), Row { text: "Jane Q. Example Convention Center, 429 Sample Ave, Exampleton, NY 10001", categorized: true }];
     let e = m.pick_explained("example convention center, exampleton, ny", &rows, &o);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(1)));
     let e = m.pick_explained("example convention center", &rows, &o);
-    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
     // the exact name on a street of its own a mile away, the venue in the caller's town too
     let pin = Row::from("Example Tower, 100 Other St, Exampleton, IL 60601");
     let tower = Row { text: "Jane Q. Example Tower, 5 Sample Rd, Exampleton, IL 60602", categorized: true };
     assert_eq!(m.pick_explained("example tower, exampleton, il", &[pin, tower], &o).prefer_on_read, Some(1));
     assert_eq!(m.pick_explained("example tower, exampleton, il", &[tower, pin], &o).prefer_on_read, Some(0));
     let e = m.pick_explained("example tower", &[pin, tower], &o);
-    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(0)));
     // known gap, accepted: a longer name with a word inside ("Example Dog Park") in the caller's
     // town is taken on a read as if it were the caller's place under its full name
-    let e = m.pick_explained("example park, exampleton, il", &[Row::from("Example Park, Exampleton, IL"), Row { text: "Example Dog Park, 5 Sample Rd, Exampleton, IL 60602", categorized: true }], &o);
+    let e = m.pick_explained("example park, exampleton, il", &[Row::from("Example Park, Exampleton, IL, USA"), Row { text: "Example Dog Park, 5 Sample Rd, Exampleton, IL 60602", categorized: true }], &o);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, Some(1)));
 }
 
 /// A same-name row in another town beside a venue whose longer name ends in a place-type word is
-/// still a question: `pick`, `compare` and `pick_explained` all keep asking.
+/// still a question: `pick`, `compare` and `pick_explained` all keep asking, and a read takes the
+/// row of the very name the caller typed alone.
 #[test]
 fn a_type_word_venue_beside_a_same_name_row_elsewhere_still_asks() {
     let m = Matcher::new();
@@ -280,10 +284,25 @@ fn a_type_word_venue_beside_a_same_name_row_elsewhere_still_asks() {
     ];
     for (cc, q, rows) in cases {
         let e = m.pick_explained(q, &[Row::from(rows[0]), Row { text: rows[1], categorized: true }], &PickOptions { country: Some(cc) });
-        assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], None), "{} {}", cc, q);
+        assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], Some(0)), "{} {}", cc, q);
         assert_eq!(m.pick(q, &rows, Some(cc)), Pick::Ambiguous(vec![0, 1]), "{} {}", cc, q);
         assert_eq!(m.compare(q, rows[1], Some(cc)).0, Verdict::Unknown, "{} {}", cc, q);
     }
+}
+
+/// A caller who typed a place's whole row gets that row. A name typed alone lets a read take its
+/// one row of that very name over rows that only hold the name; two rows of the very name still ask
+/// with nothing for a read to take.
+#[test]
+fn the_callers_own_row_matches_and_a_read_takes_a_names_one_row() {
+    let m = Matcher::new();
+    let rows = ["Example Park, Exampleton, CA", "The Example Park, Exampleton, CA"];
+    let e = explain(&m, "example park, exampleton, ca", &rows);
+    assert_eq!((e.outcome, e.index, e.same.clone()), (Outcome::Match, Some(0), vec![0]));
+    let e = explain(&m, "Example Park", &rows);
+    assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], Some(0)));
+    let e = explain(&m, "Example Park", &["Example Park, Exampleton, CA", "Example Park, Othertown, CA", "The Example Park, Exampleton, CA"]);
+    assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
 }
 
 #[test]

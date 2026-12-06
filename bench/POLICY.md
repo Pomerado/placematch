@@ -117,7 +117,10 @@ that does not state the caller's town or street is `ambiguous`, and so is a row 
 the caller did not name when no country is given (`CA` may be California or Canada). Same-name rows
 on two streets or in two towns (two branches) are two places: `ambiguous`. A row with the caller's
 words in order and others added before or between them is `ambiguous`; a row that starts with the
-name and goes on (`Example Park Ferry Terminal`) is another place. When no row is the place or
+name and goes on (`Example Park Ferry Terminal`) is another place. For a name typed alone, with no
+comma, a read may take the one row of that very name beside such rows (`prefer_on_read`); two rows
+of the very name ask. A row whose whole text is the caller's, case, accents and spacing aside, is
+the place when it is the only such row and no other row is taken. When no row is the place or
 `ambiguous`, a row whose name holds every word of the caller's, or whose words the caller's name
 holds (`Exampleton Central` for `Exampleton Central Station`), in the caller's area and on the
 caller's street, if given, is `ambiguous`; a row whose short code differs is still another place,
