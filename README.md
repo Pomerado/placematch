@@ -34,7 +34,7 @@ let m = Matcher::new();
 let rows = [Row::from("Example Hotel, 10 Example St, Springfield, IL 62701"), Row::from("10 Example St, Springfield, IL 62701")];
 let e = m.pick_explained("10 Example St, Apt 4, Springfield, IL", &rows, &PickOptions { country: Some("US") });
 assert_eq!(e.outcome, Outcome::Match);
-assert_eq!(e.index, Some(1)); // PlaceMatch's own choice
+assert_eq!(e.index, Some(1)); // PlaceMatch's own choice: a row naming the caller's business or building, else the plain one
 assert_eq!(e.same, vec![0, 1]); // every row that is the caller's place, in site order
 assert_eq!(e.notes, vec!["unit_not_listed"]); // type the unit into the site's own unit field
 ```
