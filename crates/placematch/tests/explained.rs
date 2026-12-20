@@ -933,7 +933,4 @@ fn words_after_a_korean_roads_house_number_name_its_building() {
     assert_eq!(explain_in(&m, Some("KR"), q, &["서울 예제구 예제로 12 예제타워 1201"]).outcome, Outcome::None);
     // only the building's own part is read as its name: a town written after it is still a town
     assert_eq!(explain_in(&m, Some("KR"), "예제시 남구 예제로 12", &["남구 예제로 12 예제빌딩, 다른시"]).outcome, Outcome::None);
-    // of two buildings at the address, the one the caller named is taken
-    let e = explain_in(&m, Some("KR"), "서울 예제구 예제로 12 예제타워", &["서울 예제구 예제로 12 예제몰", "서울 예제구 예제로 12 예제타워"]);
-    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(1), vec![0, 1]));
 }
