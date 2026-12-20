@@ -303,6 +303,9 @@ fn the_callers_own_row_matches_and_a_read_takes_a_names_one_row() {
     assert_eq!((e.outcome, e.same.clone(), e.prefer_on_read), (Outcome::Ambiguous, vec![0, 1], Some(0)));
     let e = explain(&m, "Example Park", &["Example Park, Exampleton, CA", "Example Park, Othertown, CA", "The Example Park, Exampleton, CA"]);
     assert_eq!((e.outcome, e.prefer_on_read), (Outcome::Ambiguous, None));
+    // the caller's own text as one row beside other places of that name still asks
+    let e = explain(&m, "Example Park", &["Example Park", "Example Park, Exampleton, CA", "Example Park, Othertown, CA"]);
+    assert_eq!(e.outcome, Outcome::Ambiguous);
 }
 
 #[test]

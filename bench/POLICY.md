@@ -120,7 +120,8 @@ words in order and others added before or between them is `ambiguous`; a row tha
 name and goes on (`Example Park Ferry Terminal`) is another place. For a name typed alone, with no
 comma, a read may take the one row of that very name beside such rows (`prefer_on_read`); two rows
 of the very name ask. A row whose whole text is the caller's, case, accents and spacing aside, is
-the place when it is the only such row and no other row is taken. When no row is the place or
+the place when it is the only such row, no other row is taken and every other row asked about
+only holds its name; another place of that name still asks. When no row is the place or
 `ambiguous`, a row whose name holds every word of the caller's, or whose words the caller's name
 holds (`Exampleton Central` for `Exampleton Central Station`), in the caller's area and on the
 caller's street, if given, is `ambiguous`; a row whose short code differs is still another place,

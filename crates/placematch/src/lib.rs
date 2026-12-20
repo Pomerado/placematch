@@ -3725,10 +3725,13 @@ impl Matcher {
         if let Some(name) = self.place_name(query, &q) {
             let (p, e) = self.named_decide(&ctx, query, &name, rows);
             // where no row is taken, a row whose whole text is the caller's (`text_key`) is the place,
-            // when it is the only such row: the caller typed the site's own label
+            // when it is the only such row and every other row asked about only holds its name: the
+            // caller typed the site's own label. Another place of that name, or a row whose area is
+            // unconfirmed, still asks.
             let own: Vec<usize> = (0..rows.len()).filter(|&i| text_key(rows[i].text) == text_key(query)).collect();
+            let variants_only = |i: usize| e.same.iter().all(|&j| j == i || e.rows[j].reasons == ["place_name_variant"]);
             return match own.as_slice() {
-                &[i] if !matches!(p, Pick::Match(_)) => {
+                &[i] if !matches!(p, Pick::Match(_)) && variants_only(i) => {
                     let mut reports = e.rows;
                     reports[i] = RowReport { verdict: Verdict::Same, reasons: vec![], notes: vec![] };
                     (Pick::Match(i), Explained { outcome: Outcome::Match, index: Some(i), same: vec![i], ..Explained::none(reports) })

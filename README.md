@@ -218,7 +218,8 @@ When the caller gives a place's name and no house number ("Example Park, Example
 name decides:
 
 - a row whose whole text is the caller's, case, accents and spacing aside, is the place when it is
-  the only such row and no other row is taken: the caller typed the site's own row;
+  the only such row, no other row is taken and every other row asked about only holds its name:
+  the caller typed the site's own row; another place of that name still asks;
 - a row whose first part is the same name, word for word (Street for St), is the place, whatever
   street follows the name, when its area fits the caller's: the same town, the same state, province
   or region (a name and its code are one region: "Illinois" and "IL"; a city that is a region of
