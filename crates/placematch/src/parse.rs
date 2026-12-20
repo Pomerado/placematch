@@ -316,8 +316,9 @@ fn thai_fold(s: &str) -> String {
 /// Korean road names carry their own numbers and type words: "예제대로1418번길", "Yeje-daero
 /// 1418beon-gil", "Yeje 2-ro 22beon-gil". Join each into one romanized word, written the same way
 /// in both scripts, so the numbers are not read as house numbers and the spelling of the joins
-/// does not matter.
-fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> Vec<crate::token::Tok> {
+/// does not matter. With the index of the first word of a building's name after a road's house
+/// number, if any.
+fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> (Vec<crate::token::Tok>, Option<usize>) {
     let is_type = |s: &str| matches!(s, "로" | "길" | "번길" | "대로" | "가길" | "ro" | "gil" | "beongil" | "daero" | "dae" | "lo" | "beon" | "ga" | "gagil" | "번" | "가");
     let hangul = |c: char| ('\u{AC00}'..='\u{D7AF}').contains(&c);
     let numeric = |s: &str| s.chars().next().map_or(false, |c| c.is_ascii_digit()) && s.trim_start_matches(|c: char| c.is_ascii_digit()).chars().all(|c| c.is_ascii_alphabetic() || hangul(c));
@@ -326,10 +327,12 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> Vec<crate::token::Tok> {
     let mut out: Vec<(crate::token::Tok, usize)> = Vec::with_capacity(toks.len());
     let mut shift = 0;
     let mut tail = None;
+    let mut building = None;
     let mut i = 0;
     while i < toks.len() {
         if tail == Some(i) {
             shift += 1;
+            building = Some(out.len());
         }
         let mut t = toks[i].clone();
         let seg = t.seg;
@@ -373,13 +376,17 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> Vec<crate::token::Tok> {
             tok.seg += 1;
         }
         out.push((tok, seg));
-        // words after the road's house number name its building ("예제로 12 예제타워"): a part of
-        // their own, as if after a comma, so the building's name is not read as the street
-        if toks.get(i).map_or(false, |t| t.seg == seg && t.num) && toks.get(i + 1).map_or(false, |t| t.seg == seg && !t.num) {
+        // Hangul words after the road's house number name its building ("예제로 12 예제타워"): a
+        // part of their own, read as a business name, never the street or a town. Words with a
+        // number or a Latin letter may be a unit ("101-1001", "B1"), and a word ending as a wing,
+        // room, floor or district does ("가동", "서초구"), so those keep the plain reading
+        let rest = || toks[i + 1..].iter().take_while(|t| t.seg == seg);
+        let named = |s: &str| s.chars().all(hangul) && !s.ends_with(['동', '호', '층', '구', '시', '군', '읍', '면', '리']);
+        if toks.get(i).map_or(false, |t| t.seg == seg && t.num) && rest().next().is_some() && rest().all(|t| named(&t.s)) {
             tail = Some(i + 1);
         }
     }
-    out.into_iter().map(|x| x.0).collect()
+    (out.into_iter().map(|x| x.0).collect(), building)
 }
 
 pub fn parse(ctx: &Ctx, text: &str) -> Components {
@@ -428,8 +435,9 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             }
         }
     }
+    let mut building = None;
     if ctx.cc == Some("KR") || folded.chars().any(|ch| script_of(ch) == Script::Hangul) {
-        toks = merge_korean_roads(toks);
+        (toks, building) = merge_korean_roads(toks);
     }
     let script = Some(dominant_script(&folded));
     let n = toks.len();
@@ -1434,7 +1442,11 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
         }
         for x in &after {
             if !x.2 && !x.3 {
-                c.localities.push(x.1.clone());
+                if building.map_or(false, |b| x.0 >= b) {
+                    c.business.push(x.1.clone());
+                } else {
+                    c.localities.push(x.1.clone());
+                }
             }
         }
     } else {
