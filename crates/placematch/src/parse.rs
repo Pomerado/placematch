@@ -325,8 +325,12 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> Vec<crate::token::Tok> {
     // (token, original segment)
     let mut out: Vec<(crate::token::Tok, usize)> = Vec::with_capacity(toks.len());
     let mut shift = 0;
+    let mut tail = None;
     let mut i = 0;
     while i < toks.len() {
+        if tail == Some(i) {
+            shift += 1;
+        }
         let mut t = toks[i].clone();
         let seg = t.seg;
         t.seg += shift;
@@ -369,6 +373,11 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> Vec<crate::token::Tok> {
             tok.seg += 1;
         }
         out.push((tok, seg));
+        // words after the road's house number name its building ("예제로 12 예제타워"): a part of
+        // their own, as if after a comma, so the building's name is not read as the street
+        if toks.get(i).map_or(false, |t| t.seg == seg && t.num) && toks.get(i + 1).map_or(false, |t| t.seg == seg && !t.num) {
+            tail = Some(i + 1);
+        }
     }
     out.into_iter().map(|x| x.0).collect()
 }
