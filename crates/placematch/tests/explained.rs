@@ -937,13 +937,3 @@ fn words_after_a_korean_roads_house_number_name_its_building() {
     let e = explain_in(&m, Some("KR"), "서울 예제구 예제로 12 예제타워", &["서울 예제구 예제로 12 예제몰", "서울 예제구 예제로 12 예제타워"]);
     assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(1), vec![0, 1]));
 }
-
-#[test]
-fn of_several_listings_at_the_address_the_one_naming_the_callers_business_is_taken() {
-    let m = Matcher::new();
-    let rows = ["Other Grill, 12 Example St, Springfield, IL 62701", "12 Example St, Springfield, IL 62701", "Example Cafe, 12 Example St, Springfield, IL 62701"];
-    let e = explain(&m, "Example Cafe, 12 Example St, Springfield, IL 62701", &rows);
-    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(2), vec![0, 1, 2]));
-    // a caller who names no business still gets the plain listing
-    assert_eq!(explain(&m, "12 Example St, Springfield, IL 62701", &rows).index, Some(1));
-}

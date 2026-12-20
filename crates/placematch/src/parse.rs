@@ -54,6 +54,8 @@ pub struct Components {
     /// the country names the text gives ("uk", "canada")
     pub countries: Vec<String>,
     pub business: Vec<Text>,
+    /// a business name is the building named after a Korean road's house number
+    pub(crate) building: bool,
     pub script: Option<Script>,
     /// the country hint the text was read with
     pub cc: Option<String>,
@@ -1445,6 +1447,7 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             if !x.2 && !x.3 {
                 if building == Some(toks[x.0].seg) {
                     c.business.push(x.1.clone());
+                    c.building = true;
                 } else {
                     c.localities.push(x.1.clone());
                 }

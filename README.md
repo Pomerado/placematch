@@ -34,7 +34,7 @@ let m = Matcher::new();
 let rows = [Row::from("Example Hotel, 10 Example St, Springfield, IL 62701"), Row::from("10 Example St, Springfield, IL 62701")];
 let e = m.pick_explained("10 Example St, Apt 4, Springfield, IL", &rows, &PickOptions { country: Some("US") });
 assert_eq!(e.outcome, Outcome::Match);
-assert_eq!(e.index, Some(1)); // PlaceMatch's own choice: a row naming the caller's business or building, else the plain one
+assert_eq!(e.index, Some(1)); // PlaceMatch's own choice
 assert_eq!(e.same, vec![0, 1]); // every row that is the caller's place, in site order
 assert_eq!(e.notes, vec!["unit_not_listed"]); // type the unit into the site's own unit field
 ```
@@ -209,7 +209,8 @@ sound changes of compound names; Hanyu Pinyin, Wade-Giles or Tongyong for Chines
 are compared with their romanizations by consonant sounds. Korean road names ("예제대로1418번길",
 "Yeje-daero 1418beon-gil") are read as one word in both scripts. Hangul words after a Korean
 road's house number, up to the next comma, name its building ("서울 예제구 예제로 12 예제타워"),
-read as a business name, so a row that adds the building's name is still the caller's address;
+read as a business name, so a row that adds the building's name is still the caller's address,
+and of two buildings listed at the number the one the caller named is taken;
 words there with a number or a Latin letter, or that may be a wing, room, floor or district
 ("101-1001", "B1", "가동", "별관", "지하", "서초구"), keep the plain reading. A Japanese place name whose
 reading is not built from its characters' listed readings gets `ambiguous` or `none`, never a
