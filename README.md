@@ -142,8 +142,8 @@ The full policy is in [bench/POLICY.md](bench/POLICY.md). In short:
 - A business listing at the address is the same place as the plain address, and so is a listing
   named after the address itself ("12 Example St Parking, 12 Example St, ..."). A caller who types
   only the address gets the plain address row, not one of the places named at that number, and a
-  caller who names a business or building there gets the row that names it, unless that row shows
-  a place, such as a state, that the caller did not write and the address row does not.
+  caller who names a business or building there gets the row that names it, unless that row has a
+  word, such as a state, postcode or country, that neither the caller nor the address row has.
 - A part of two numbers and no words ("30 18, Exampleton") gives the place two numbers: when both
   sides give the second one, another second number is another place.
 - A longer town name that opens with the caller's town and continues ("Exampleton-North" or
