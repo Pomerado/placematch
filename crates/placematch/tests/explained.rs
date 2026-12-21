@@ -717,6 +717,26 @@ fn st_before_compass_words_read_as_street_asks_where_the_postcode_differs() {
 }
 
 #[test]
+fn a_korean_road_with_a_number_of_its_own_is_another_road() {
+    let m = Matcher::new();
+    // a side road ("5길", "1418번길", "5가길") or a numbered neighbourhood ("3가") of the caller's
+    // road, on either side and in either script
+    for (q, row) in [
+        ("서울 예제구 예제로 12", "서울 예제구 예제로5길 12"),
+        ("서울 예제구 예제로5길 12", "서울 예제구 예제로 12"),
+        ("서울 예제구 예제대로 12", "서울 예제구 예제대로1418번길 12"),
+        ("서울 예제구 예제로 12", "서울 예제구 예제로5가길 12"),
+        ("서울 예제구 예제로 12", "서울 예제구 예제로3가 12"),
+        ("12 Yeje-ro, Yeje-gu, Seoul", "12 Yeje-ro 5-gil, Yeje-gu, Seoul"),
+    ] {
+        let e = explain_in(&m, Some("KR"), q, &[row]);
+        assert_eq!((e.outcome, e.rows[0].reasons.clone()), (Outcome::None, vec!["street_name"]), "{} {}", q, row);
+    }
+    // the side road itself is still the caller's road
+    assert_eq!(explain_in(&m, Some("KR"), "12 Yeje-ro 5-gil, Yeje-gu, Seoul", &["서울 예제구 예제로5길 12"]).outcome, Outcome::Match);
+}
+
+#[test]
 fn a_business_named_with_a_number_beside_the_callers_full_address_is_the_place() {
     let m = Matcher::new();
     let q = "1450 Example St, Exampleton, CA 95999";
