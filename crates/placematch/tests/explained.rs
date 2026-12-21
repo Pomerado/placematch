@@ -620,6 +620,9 @@ fn a_town_in_brackets_and_a_basement_floor_tell_places_apart() {
     let e = explain_in(&m, Some("KR"), q, &["서울 송파구 예제로 300 B1층", "서울 송파구 예제로 300 1층"]);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
     assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 B1층", &["서울 송파구 예제로 300 지하1층"]).outcome, Outcome::Match);
+    // the house number before the floor stays the house number
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 지하1층", &["서울 송파구 예제로 지하1층"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("ES"), "Calle Mayor 12 Piso 3, Madrid", &["Calle Mayor 12, Madrid"]).outcome, Outcome::Match);
     assert_eq!(explain_in(&m, Some("JP"), "東京都港区六本木6-10-1 1階", &["東京都港区六本木6-10-1 地下1階"]).outcome, Outcome::None);
 }
 

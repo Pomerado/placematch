@@ -35,7 +35,7 @@ impl CjkRules {
                 (r(r"(\d+)\s*之\s*(\d+)\s*(?:号|號)"), " no $1-$2 "),
                 (r(r"(\d+)\s*(?:号室|號室|室|호)"), " room $1 "),
                 // a basement floor ("B1층", "지하1층", "地下1階") is not that floor above ground
-                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), " floor b$1 "),
+                (r(r"(?:\bb|지하\s*|地下\s*)(\d+)\s*(?:階|楼|層|层|층)"), " floor b$1 "),
                 (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor $1 "),
                 (r(r"(\d+)\s*(?:号|號|번지|번)"), " no $1 "),
                 (r(r"(\d+)\s*-?\s*chome\s*,?\s*(\d+)\s*-?\s*ban(?:chi)?\s*,?\s*(\d+)\s*-?\s*go\b"), " $1-$2-$3 "),

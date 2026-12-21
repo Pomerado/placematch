@@ -626,9 +626,10 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             used[k] = true;
         }
     }
-    // number followed by a level word ("3e étage", "2. OG")
+    // number followed by a level word ("3e étage", "2. OG"), not one that already took the number
+    // after it ("12 Piso 3", "300 floor 1")
     for k in 0..n.saturating_sub(1) {
-        if toks[k].num && !used[k] && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
+        if toks[k].num && !used[k] && !used[k + 1] && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
             let sp = span_at(k + 1).unwrap();
             let wl: usize = toks[k + 1..k + 1 + sp.len].iter().map(|t| t.s.chars().count()).sum();
             let segk = toks[k].seg;
