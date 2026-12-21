@@ -11,6 +11,8 @@ pub struct Tok {
     pub num: bool,
     /// written as an abbreviation (followed by a dot)
     pub abbr: bool,
+    /// the level word a Korean, Japanese or Chinese floor rule wrote ("1층" is "floor 1"), not typed
+    pub cjk_floor: bool,
 }
 
 pub struct CjkRules {
@@ -35,8 +37,8 @@ impl CjkRules {
                 (r(r"(\d+)\s*之\s*(\d+)\s*(?:号|號)"), " no $1-$2 "),
                 (r(r"(\d+)\s*(?:号室|號室|室|호)"), " room $1 "),
                 // a basement floor ("B1층", "지하1층", "地下1階") is not that floor above ground
-                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), " floor b$1 "),
-                (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor $1 "),
+                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{1} b$1 "),
+                (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{1} $1 "),
                 (r(r"(\d+)\s*(?:号|號|번지|번)"), " no $1 "),
                 (r(r"(\d+)\s*-?\s*chome\s*,?\s*(\d+)\s*-?\s*ban(?:chi)?\s*,?\s*(\d+)\s*-?\s*go\b"), " $1-$2-$3 "),
                 // "3 Shonai-cho 6-chome": the lot number written before the town and its chome
@@ -125,7 +127,7 @@ fn tokenize_raw(folded: &str, jp: bool) -> Vec<Tok> {
     let flush = |cur: &mut String, sc: Script, seg: usize, toks: &mut Vec<Tok>| {
         if !cur.is_empty() {
             let num = cur.chars().next().map_or(false, |c| c.is_ascii_digit());
-            toks.push(Tok { s: std::mem::take(cur), seg, script: if num { Script::Digit } else { sc }, num, abbr: false });
+            toks.push(Tok { s: std::mem::take(cur), seg, script: if num { Script::Digit } else { sc }, num, abbr: false, cjk_floor: false });
         }
     };
     let n = chars.len();
@@ -140,7 +142,15 @@ fn tokenize_raw(folded: &str, jp: bool) -> Vec<Tok> {
         }
         if c == '#' {
             flush(&mut cur, cur_sc, seg, &mut toks);
-            toks.push(Tok { s: "#".into(), seg, script: Script::Other, num: false, abbr: false });
+            toks.push(Tok { s: "#".into(), seg, script: Script::Other, num: false, abbr: false, cjk_floor: false });
+            continue;
+        }
+        // the mark the CJK floor rules leave after the level word they write
+        if c == '\u{1}' {
+            flush(&mut cur, cur_sc, seg, &mut toks);
+            if let Some(t) = toks.last_mut() {
+                t.cjk_floor = true;
+            }
             continue;
         }
         if (c == '-' || c == '/' || c == '‐' || c == '−') && !cur.is_empty() {
