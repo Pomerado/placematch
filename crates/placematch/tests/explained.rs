@@ -614,6 +614,8 @@ fn a_town_in_brackets_and_a_basement_floor_tell_places_apart() {
     assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 (잠실동)", &["서울 송파구 예제로 300 (잠실동)"]).outcome, Outcome::Match);
     // an article in brackets after a name is still left out
     assert_eq!(explain_in(&m, Some("MX"), "Avenida Constitución (de la) 120, Monterrey", &["Avenida Constitución 120, Monterrey"]).outcome, Outcome::Match);
+    // and so is a short part in brackets between a street and its number, which would part them
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로(신천동) 300", &["서울 송파구 신천동 300"]).outcome, Outcome::None);
     // a basement floor ("B1층", "지하1층", "地下1階") is not the floor of that number above ground
     let q = "서울특별시 송파구 예제로 300 1층";
     assert_eq!(explain_in(&m, Some("KR"), q, &["서울 송파구 예제로 300 B1층"]).outcome, Outcome::None);
@@ -623,6 +625,7 @@ fn a_town_in_brackets_and_a_basement_floor_tell_places_apart() {
     // the house number before the floor stays the house number
     assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 지하1층", &["서울 송파구 예제로 지하1층"]).outcome, Outcome::None);
     assert_eq!(explain_in(&m, Some("ES"), "Calle Mayor 12 Piso 3, Madrid", &["Calle Mayor 12, Madrid"]).outcome, Outcome::Match);
+    assert_eq!(explain(&m, "2 Floor 100 Main St, Springfield, IL", &["2 Main St, Springfield, IL"]).outcome, Outcome::None);
     assert_eq!(explain_in(&m, Some("JP"), "東京都港区六本木6-10-1 1階", &["東京都港区六本木6-10-1 地下1階"]).outcome, Outcome::None);
 }
 

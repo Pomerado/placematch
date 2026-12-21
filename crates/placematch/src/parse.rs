@@ -262,7 +262,8 @@ fn join_dotted_compass(text: &str) -> std::borrow::Cow<'_, str> {
 }
 
 /// Drop a parenthesized article moved behind a name ("Constitución (de la)", "Nacional 110 (la)"):
-/// Latin-script words only, so a short town in another script stays ("(성남시)", "(大阪府)").
+/// Latin-script words only, so a short town in another script stays ("(성남시)", "(大阪府)"), but
+/// not before a number, where it would part the street from its house number ("예제로(신천동) 300").
 fn drop_paren_articles(text: &str) -> std::borrow::Cow<'_, str> {
     if !text.contains('(') {
         return std::borrow::Cow::Borrowed(text);
@@ -273,7 +274,8 @@ fn drop_paren_articles(text: &str) -> std::borrow::Cow<'_, str> {
         let Some(b) = rest[a..].find(')').map(|b| a + b) else { break };
         let inner = &rest[a + 1..b];
         let words: Vec<&str> = inner.split_whitespace().collect();
-        let article = !words.is_empty() && words.len() <= 3 && words.iter().all(|w| w.chars().count() <= 3 && w.chars().all(|ch| script_of(ch) == Script::Latin || ch == '\''));
+        let before_number = rest[b + 1..].trim_start().starts_with(|ch: char| ch.is_numeric());
+        let article = !words.is_empty() && words.len() <= 3 && words.iter().all(|w| w.chars().count() <= 3 && w.chars().all(|ch| script_of(ch) == Script::Latin || (before_number && ch.is_alphabetic()) || ch == '\''));
         out.push_str(&rest[..a]);
         if !article {
             out.push_str(&rest[a..=b]);
@@ -626,10 +628,12 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             used[k] = true;
         }
     }
-    // number followed by a level word ("3e étage", "2. OG"), not one that already took the number
-    // after it ("12 Piso 3", "300 floor 1")
+    // number followed by a level word ("3e étage", "2. OG"), but not a house number after the
+    // street's name when the level word already took the number after it ("Calle Mayor 12 Piso 3",
+    // "예제로 300 1층")
     for k in 0..n.saturating_sub(1) {
-        if toks[k].num && !used[k] && !used[k + 1] && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
+        let house_after_name = used[k + 1] && (0..k).any(|q| toks[q].seg == toks[k].seg && !used[q] && !toks[q].num);
+        if toks[k].num && !used[k] && !house_after_name && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
             let sp = span_at(k + 1).unwrap();
             let wl: usize = toks[k + 1..k + 1 + sp.len].iter().map(|t| t.s.chars().count()).sum();
             let segk = toks[k].seg;
