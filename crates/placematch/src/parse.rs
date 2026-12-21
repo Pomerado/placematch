@@ -261,7 +261,8 @@ fn join_dotted_compass(text: &str) -> std::borrow::Cow<'_, str> {
     if changed { std::borrow::Cow::Owned(out) } else { std::borrow::Cow::Borrowed(text) }
 }
 
-/// Drop a parenthesized article moved behind a name ("Constitución (de la)", "Nacional 110 (la)").
+/// Drop a parenthesized article moved behind a name ("Constitución (de la)", "Nacional 110 (la)"):
+/// Latin-script words only, so a short town in another script stays ("(성남시)", "(大阪府)").
 fn drop_paren_articles(text: &str) -> std::borrow::Cow<'_, str> {
     if !text.contains('(') {
         return std::borrow::Cow::Borrowed(text);
@@ -272,7 +273,7 @@ fn drop_paren_articles(text: &str) -> std::borrow::Cow<'_, str> {
         let Some(b) = rest[a..].find(')').map(|b| a + b) else { break };
         let inner = &rest[a + 1..b];
         let words: Vec<&str> = inner.split_whitespace().collect();
-        let article = !words.is_empty() && words.len() <= 3 && words.iter().all(|w| w.chars().count() <= 3 && w.chars().all(|ch| ch.is_alphabetic() || ch == '\''));
+        let article = !words.is_empty() && words.len() <= 3 && words.iter().all(|w| w.chars().count() <= 3 && w.chars().all(|ch| script_of(ch) == Script::Latin || ch == '\''));
         out.push_str(&rest[..a]);
         if !article {
             out.push_str(&rest[a..=b]);
