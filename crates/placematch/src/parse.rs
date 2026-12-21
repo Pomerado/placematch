@@ -262,8 +262,9 @@ fn join_dotted_compass(text: &str) -> std::borrow::Cow<'_, str> {
 }
 
 /// Drop a parenthesized article moved behind a name ("Constitución (de la)", "Nacional 110 (la)"):
-/// Latin-script words only, so a short town in another script stays ("(성남시)", "(大阪府)"), but
-/// not before a number, where it would part the street from its house number ("예제로(신천동) 300").
+/// Latin-script words only after the house number, so a short town in another script there stays
+/// ("예제로 12 (성남시)", "6-10-1 (大阪府)"); but any script before a number, where it would part the
+/// street from its house number ("예제로(신천동) 300"), or in a name before the address ("例科技(北京)").
 fn drop_paren_articles(text: &str) -> std::borrow::Cow<'_, str> {
     if !text.contains('(') {
         return std::borrow::Cow::Borrowed(text);
@@ -275,7 +276,9 @@ fn drop_paren_articles(text: &str) -> std::borrow::Cow<'_, str> {
         let inner = &rest[a + 1..b];
         let words: Vec<&str> = inner.split_whitespace().collect();
         let before_number = rest[b + 1..].trim_start().starts_with(|ch: char| ch.is_numeric());
-        let article = !words.is_empty() && words.len() <= 3 && words.iter().all(|w| w.chars().count() <= 3 && w.chars().all(|ch| script_of(ch) == Script::Latin || (before_number && ch.is_alphabetic()) || ch == '\''));
+        let after_number = out.chars().chain(rest[..a].chars()).any(|ch| ch.is_numeric());
+        let any_script = before_number || !after_number;
+        let article = !words.is_empty() && words.len() <= 3 && words.iter().all(|w| w.chars().count() <= 3 && w.chars().all(|ch| script_of(ch) == Script::Latin || (any_script && ch.is_alphabetic()) || ch == '\''));
         out.push_str(&rest[..a]);
         if !article {
             out.push_str(&rest[a..=b]);

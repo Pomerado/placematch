@@ -34,6 +34,8 @@ impl CjkRules {
                 // Taiwanese sub-numbers: "6之6號" is house 6-6, not house 6
                 (r(r"(\d+)\s*之\s*(\d+)\s*(?:号|號)"), " no $1-$2 "),
                 (r(r"(\d+)\s*(?:号室|號室|室|호)"), " room $1 "),
+                // the second half of a range ("지하1~지하2층") reads as it did
+                (r(r"([~∼〜\-‐–—/·、&+]\s*)(b|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), "$1$2 floor $3 "),
                 // a basement floor ("B1층", "지하1층", "地下1階") is that floor below ground, written as its own
                 // part so the number before it stays the house number
                 (r(r"(?:\bb|(?:지하|地下)\s*)(\d+)\s*(?:階|楼|層|层|층)"), ", floor b$1 "),
