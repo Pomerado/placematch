@@ -628,12 +628,12 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             used[k] = true;
         }
     }
-    // number followed by a level word ("3e étage", "2. OG"). In Korean, Japanese and Chinese text a
-    // floor ("1층", "地下1階") follows the house number: a number after a word, before a level word
-    // that already took its own number, is the house number ("예제로 300 1층")
-    let cjk_text = folded.chars().any(|ch| matches!(script_of(ch), Script::Hangul | Script::Han | Script::Kana));
+    // number followed by a level word ("3e étage", "2. OG"). A floor written in Korean, Japanese or
+    // Chinese ("1층", "地下1階") follows the house number: in such text a number after a word, before
+    // a level word that already took its own number, is the house number ("예제로 300 1층")
+    let cjk_floor = text.contains(['階', '楼', '層', '层', '층']);
     for k in 0..n.saturating_sub(1) {
-        let house_before_floor = cjk_text && used[k + 1] && (0..k).any(|q| toks[q].seg == toks[k].seg && !used[q] && !toks[q].num);
+        let house_before_floor = cjk_floor && used[k + 1] && (0..k).any(|q| toks[q].seg == toks[k].seg && !used[q] && !toks[q].num);
         if toks[k].num && !used[k] && !house_before_floor && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
             let sp = span_at(k + 1).unwrap();
             let wl: usize = toks[k + 1..k + 1 + sp.len].iter().map(|t| t.s.chars().count()).sum();
