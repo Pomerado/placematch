@@ -1005,8 +1005,9 @@ impl Matcher {
     }
 
     /// `decide` over the rows that may be in the caller's country; a row that shows another is
-    /// another place (`country`).
-    fn decide_home(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, ranges: bool) -> (Pick, Explained) {
+    /// another place (`country`). `home_row`: the country is the caller's (given or written) or read
+    /// by `across_countries`, not guessed from the rows alone.
+    fn decide_home(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, ranges: bool, home_row: bool) -> (Pick, Explained) {
         let away: Vec<bool> = match self.home_country(query, country) {
             Some(cc) => {
                 let caller = self.caller_countries(query, &cc);
@@ -1042,12 +1043,14 @@ impl Matcher {
             .iter()
             .map(|&a| if a { RowReport { verdict: Verdict::Different, reasons: vec!["country"], notes: vec![] } } else { kept_reports.next().unwrap() })
             .collect();
-        // the row taken shows nothing of the caller's country, and a row left out for its country
+        // the row taken shows nothing of the caller's country (for a country guessed from the rows,
+        // not `home_row`: a row of the place shows nothing of it), and a row left out for its country
         // would have been the place too: the caller's address may be in that other country, so take
         // the row PlaceMatch takes among the place's rows that show the caller's country, and ask
-        // when none does
+        // when none does or the country was guessed
         if let Pick::Match(i) = p {
-            if !self.shows_country(rows[i].text, &cc) {
+            let unshown = |j: &usize| !self.shows_country(rows[*j].text, &cc);
+            if if home_row { unshown(&i) } else { e.same.iter().any(unshown) } {
                 let all = self.decide_read(query, rows, country, inferred, ranges);
                 let rival = match &all.0 {
                     Pick::Match(j) => away[*j],
@@ -1055,7 +1058,7 @@ impl Matcher {
                     Pick::None => false,
                 } || all.1.same.iter().any(|&j| away[j]);
                 if rival {
-                    let home: Vec<usize> = e.same.iter().copied().filter(|&j| self.shows_country(rows[j].text, &cc)).collect();
+                    let home: Vec<usize> = e.same.iter().copied().filter(|&j| home_row && self.shows_country(rows[j].text, &cc)).collect();
                     let sub: Vec<Row> = home.iter().map(|&j| rows[j]).collect();
                     if !sub.is_empty() {
                         if let (Pick::Match(k), h) = self.decide_read(query, &sub, country, inferred, ranges) {
@@ -1092,7 +1095,7 @@ impl Matcher {
         }
         let mut taken: Vec<(bool, Vec<usize>)> = Vec::new();
         for c in shown.iter().take(4) {
-            let (p, e) = self.decide_home(query, rows, Some(c), true, ranges);
+            let (p, e) = self.decide_home(query, rows, Some(c), true, ranges, true);
             let ids = match p {
                 Pick::Match(_) => (true, e.same),
                 Pick::Ambiguous(v) => (false, v),
@@ -3701,7 +3704,8 @@ impl Matcher {
         let given = self.country_code(options.country);
         let inferred = if given.is_none() { self.infer_country(query, &texts) } else { None };
         let country = given.or(inferred.as_deref());
-        let read = self.st_second_read(|| self.decide_home(query, rows, country, inferred.is_some(), true), |r| r.1.outcome == Outcome::Match, |r| r.1.outcome == Outcome::None);
+        let home_row = inferred.is_none() || self.home_country(query, None).is_some();
+        let read = self.st_second_read(|| self.decide_home(query, rows, country, inferred.is_some(), true, home_row), |r| r.1.outcome == Outcome::Match, |r| r.1.outcome == Outcome::None);
         let (p, e) = self.named_loosened(query, rows, country, inferred.is_some(), read);
         let mut e = Self::unless_cut(p, e, &lost, query_lost).1;
         e.unit = self.unit_as_written(query, country);
@@ -3721,7 +3725,8 @@ impl Matcher {
         let country = self.country_code(country);
         let inferred = if country.is_none() { self.infer_country(query, &texts) } else { None };
         let country = country.or(inferred.as_deref());
-        let read = self.st_second_read(|| self.decide_home(query, &rows, country, inferred.is_some(), false), |r| matches!(r.0, Pick::Match(_)), |r| matches!(r.0, Pick::None));
+        let home_row = inferred.is_none() || self.home_country(query, None).is_some();
+        let read = self.st_second_read(|| self.decide_home(query, &rows, country, inferred.is_some(), false, home_row), |r| matches!(r.0, Pick::Match(_)), |r| matches!(r.0, Pick::None));
         let (p, e) = self.named_loosened(query, &rows, country, inferred.is_some(), read);
         Self::unless_cut(p, e, &lost, query_lost).0
     }

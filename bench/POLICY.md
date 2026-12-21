@@ -91,9 +91,10 @@ building name. A row must still confirm where the caller's place is:
   the last part are the United Kingdom and the United States. A postcode or state does not tell
   Ireland, the United Kingdom and the Crown Dependencies apart (Northern Ireland is written both
   ways); a row that names the other of them as its country is still another place. When the row
-  taken shows nothing of the caller's country and a row left out for its country would also have
-  been the place, the answer takes a row of the place that shows the caller's country, and asks
-  when none does;
+  taken shows nothing of the caller's country (for a country only read from the rows, any row of
+  the place) and a row left out for its country would also have been the place, the answer takes
+  a row of the place that shows the country the caller gave or wrote, and asks when none does or
+  the country was only read from the rows;
 - with no country given, a place name that is also a state's or province's (`Example Park, New
   York`) does not confirm a row in another town of that state: it may be the city.
 
