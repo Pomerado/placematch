@@ -93,9 +93,10 @@ building name. A row must still confirm where the caller's place is:
   ways); a row that names the other of them as its country is still another place. When a row of
   the place shows nothing of the caller's country and a row left out for its country would also
   have been the place, the answer takes a row of the place that shows the country the caller gave
-  or wrote, and lists only those rows. When none does, or a row left out shows the caller's
-  country and no other (it may be misread), it keeps the row taken if that row shows the country,
-  and asks otherwise. A country only read from the rows asks;
+  or wrote, and lists only those rows, when no row of the place has a word (a state, postcode or
+  country) that neither this row nor the caller has. Otherwise, or when a row left out shows the
+  caller's country and no other (it may be misread), it keeps the row taken if that row shows the
+  country, and asks otherwise. A country only read from the rows asks;
 - with no country given, a place name that is also a state's or province's (`Example Park, New
   York`) does not confirm a row in another town of that state: it may be the city.
 
@@ -209,7 +210,8 @@ unit, level, entrance or house-number word; `10 Main St North, 10 Main St`, `10 
 Main St` and `10 AB, 10, Main St`, whose next part names no street, are not read that way. Among the rows of the caller's place, the listing that names the business or building the
 caller named is taken, else the address alone over the listings named at it; a listing with a
 word that neither the caller nor the address alone has (a state, postcode or country: `Example
-Cafe, 10 Main St, Perth NSW` beside `10 Main St, Perth, TX`) is not taken over it.
+Cafe, 10 Main St, Perth NSW` beside `10 Main St, Perth, TX`), not counting the words of their
+business names, is not taken over it.
 
 Equivalent spellings: abbreviations, diacritics and their folds, case, punctuation, component
 order, native digits, Japanese `1丁目2番3号` and `1-2-3`, joined or split compound street names,
@@ -221,7 +223,8 @@ With no country given, PlaceMatch reads the texts by the one country they show (
 `Matcher::infer_country`): a country's name, a state or province with its postcode, or a postcode
 only one country writes. When they show none, or two, the texts are read with no country, which
 asks more often; when rows of two countries would each be the place, read by their own country
-(`10 Main St, Vancouver` beside `..., Vancouver, WA` and `..., Vancouver, BC`), the answer asks. A
+(`10 Main St, Vancouver` beside `..., Vancouver, WA` and `..., Vancouver, BC`), or each country's
+reading asks, the answer asks. A
 country hint is an ISO code in any case, `UK` is `GB`, and an unknown code is no hint.
 
 ## Outcomes for `pick`

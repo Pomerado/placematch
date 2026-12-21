@@ -75,7 +75,8 @@ place; otherwise the rows decide when they all show one country and the caller's
 state or postcode of it, or no place at all). A US state with a row's ZIP code of that state counts
 too. When the texts show nothing, or rows of two countries, they are read with no country, which
 asks more often and never guesses: when rows of two countries would each be the place, read by their
-own country ("10 Main St, Vancouver" beside Vancouver, WA and Vancouver, BC), the answer asks. A
+own country ("10 Main St, Vancouver" beside Vancouver, WA and Vancouver, BC), or each country's
+reading asks, the answer asks. A
 country the caller gives is never replaced. `Matcher::infer_country` answers on its own.
 
 On the US cases of the benchmark and fixtures, answers with no country equal the answers with `US`
@@ -143,7 +144,8 @@ The full policy is in [bench/POLICY.md](bench/POLICY.md). In short:
   named after the address itself ("12 Example St Parking, 12 Example St, ..."). A caller who types
   only the address gets the plain address row, not one of the places named at that number, and a
   caller who names a business or building there gets the row that names it, unless that row has a
-  word, such as a state, postcode or country, that neither the caller nor the address row has.
+  word, such as a state, postcode or country, that neither the caller nor the address row has
+  (business names aside).
 - A part of two numbers and no words ("30 18, Exampleton") gives the place two numbers: when both
   sides give the second one, another second number is another place.
 - A longer town name that opens with the caller's town and continues ("Exampleton-North" or

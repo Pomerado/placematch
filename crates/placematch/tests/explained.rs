@@ -450,16 +450,20 @@ fn two_countries_places_ask_and_the_row_naming_the_callers_business_is_taken() {
     let rows = ["Other Grill, 10 Main St, Vancouver, WA", "10 Main St, Vancouver, WA", "10 Main St, Vancouver", "10 Main St, Vancouver, BC"];
     assert_eq!(explain(&m, "10 Main St, Vancouver", &rows).index, Some(1));
     // and lists only the rows that show the caller's country
-    let e = explain(&m, "10 Main St, Perth", &["10 Main St, Perth, NSW", "10 Main St, Perth, TX", "10 Main St, Perth, ON"]);
+    let e = explain(&m, "10 Main St, Perth", &["10 Main St, Perth", "10 Main St, Perth, TX", "10 Main St, Perth, ON"]);
     assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(1), vec![1]));
-    let e = explain_in(&m, Some("GB"), "Example Cafe, 10 Main St, London, UK", &["10 Main St, London, Western Australia", "10 Main St, London, TX", "Example Cafe, 10 Main St, London, SW1A 1AA"]);
-    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(2), vec![2]));
+    // but asks when a row of the place says more than that row and the caller (another of the
+    // country's regions)
+    assert_eq!(explain_in(&m, Some("AU"), "10 Main St, Richmond", &["10 Main St, Richmond 2753", "10 Main St, Richmond, VIC", "10 Main St, Richmond, BC"]).outcome, Outcome::Ambiguous);
+    assert_eq!(explain_in(&m, Some("CA"), "10 Main St, London", &["10 Main St, London", "10 Main St, London, ON", "10 Main St, London V6B 1A1", "10 Main St, London, KY"]).outcome, Outcome::Ambiguous);
     // but asks when a row left out for its country shows the caller's (a business name opening
     // with a number may be misread)
     let rows = ["1450 Example St, Exampleton, NV 89501", "1450 Example St, Exampleton", "24 Hour Fitness, 1450 Example St, Exampleton, CA"];
     assert_eq!(explain(&m, "1450 Example St, Exampleton", &rows).outcome, Outcome::Ambiguous);
-    // one country's question beside another's match on the same rows asks, and so does a country
-    // guessed from the rows when a row in another would be the place too
+    // one country's question beside another's match on the same rows asks, and so does each
+    // country's question, and a country guessed from the rows when a row in another would be the
+    // place too
+    assert_eq!(explain_in(&m, None, "10 Main St, Kingston", &["10 Main St, Kingston, Jamaica", "10 Main St, Kingston, NY 12401", "10 Main St, Kingston, ON"]).outcome, Outcome::Ambiguous);
     assert_eq!(explain_in(&m, None, "10 Main St, Springfield", &["10 Main St, Springfield, QLD", "10 Main St, Springfield, WA"]).outcome, Outcome::Ambiguous);
     assert_eq!(explain_in(&m, None, "10 Main St, Perth", &["10 Main St, Perth, NSW", "10 Main St, Perth, Jamaica"]).outcome, Outcome::Ambiguous);
     assert_eq!(explain_in(&m, None, "12 Example St", &["12 Example St", "12 Example St, Springfield, IL 62701", "12 Example St, London, ON"]).outcome, Outcome::Ambiguous);
@@ -467,13 +471,17 @@ fn two_countries_places_ask_and_the_row_naming_the_callers_business_is_taken() {
     let rows = ["Other Grill, 12 Example St, Springfield, IL 62701", "12 Example St, Springfield, IL 62701", "Example Cafe, 12 Example St, Springfield, IL 62701"];
     let e = explain(&m, "Example Cafe, 12 Example St, Springfield, IL 62701", &rows);
     assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(2), vec![0, 1, 2]));
-    // but not one that shows a place the caller did not write and the address row does not
+    // but not one that shows a place the caller did not write and the address row does not (a
+    // business name's words are not the caller's place)
     for (cc, q, rows) in [
         ("US", "Example Cafe, 10 Main St, Perth", ["10 Main St, Perth, TX", "Example Cafe, 10 Main St, Perth, NSW"]),
         ("GB", "Example Cafe, 10 Main St, Richmond", ["10 Main St, Richmond", "Example Cafe, 10 Main St, Richmond, QLD"]),
         ("US", "Example Cafe, 10 Main St, Kingston", ["10 Main St, Kingston, NY 12401", "Example Cafe, 10 Main St, Kingston, Jamaica"]),
         ("US", "Example Cafe, 10 Main St, London", ["10 Main St, London, KY 40741", "Example Cafe, 10 Main St, London ON"]),
         ("AU", "Example Cafe, 12 Main St, Exampleton", ["12 Main St, Exampleton, NSW", "Example Cafe, 12 Main St, Exampleton 4000"]),
+        ("AU", "Example Cafe, 4000 Main St, Exampleton", ["4000 Main St, Exampleton, NSW", "Example Cafe, 4000 Main St, Exampleton 4000"]),
+        ("US", "Jamaica Grill, 10 Main St, Kingston", ["10 Main St, Kingston, NY 12401", "Jamaica Grill, 10 Main St, Kingston, Jamaica"]),
+        ("US", "Cafe On Main, 10 Main St, London", ["10 Main St, London, KY 40741", "Cafe On Main, 10 Main St, London ON"]),
     ] {
         assert_eq!(explain_in(&m, Some(cc), q, &rows).index, Some(0));
     }
