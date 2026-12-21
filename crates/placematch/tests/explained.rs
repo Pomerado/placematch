@@ -432,6 +432,29 @@ fn a_country_the_texts_show_is_read_when_none_is_given() {
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(0)));
 }
 
+/// Read by each country the rows show, two places ask even when both take the same row; among the
+/// rows of the caller's place, the one that names the caller's business is taken.
+#[test]
+fn two_countries_places_ask_and_the_row_naming_the_callers_business_is_taken() {
+    let m = Matcher::new();
+    // a row with no country beside rows in Washington and British Columbia
+    let e = explain_in(&m, None, "10 Main St, Vancouver", &["10 Main St, Vancouver", "Cafe A, 10 Main St, Vancouver, WA", "Cafe B, 10 Main St, Vancouver, BC"]);
+    assert_eq!((e.outcome, e.same, e.reasons), (Outcome::Ambiguous, vec![0, 1, 2], vec!["several_places"]));
+    // the row with no country names the caller's business: still asked, and a caller in the US
+    // gets the row in Washington
+    let rows = ["Example Cafe, 10 Main St, Vancouver", "10 Main St, Vancouver, WA", "10 Main St, Vancouver, BC"];
+    assert_eq!(explain_in(&m, None, "Example Cafe, 10 Main St, Vancouver", &rows).outcome, Outcome::Ambiguous);
+    let e = explain(&m, "Example Cafe, 10 Main St, Vancouver", &rows);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+    let rows = ["Other Grill, 12 Example St, Springfield, IL 62701", "12 Example St, Springfield, IL 62701", "Example Cafe, 12 Example St, Springfield, IL 62701"];
+    let e = explain(&m, "Example Cafe, 12 Example St, Springfield, IL 62701", &rows);
+    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(2), vec![0, 1, 2]));
+    // beside a business whose name opens with a number: another row of the place gives the postcode
+    let rows = ["1450 Example St, Exampleton, CA 95999", "Example Cafe, 1450 Example St, Exampleton, CA", "7-Eleven, 1450 Example St, Exampleton, CA 95999"];
+    let e = explain(&m, "Example Cafe, 1450 Example St, 95999", &rows);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+}
+
 /// A ZIP code tells the zone of states it is in: one outside the caller's state is another place,
 /// one inside it confirms the state a row leaves out.
 #[test]

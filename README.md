@@ -141,7 +141,8 @@ The full policy is in [bench/POLICY.md](bench/POLICY.md). In short:
   Ave") is an apartment, not a distance.
 - A business listing at the address is the same place as the plain address, and so is a listing
   named after the address itself ("12 Example St Parking, 12 Example St, ..."). A caller who types
-  only the address gets the plain address row, not one of the places named at that number.
+  only the address gets the plain address row, not one of the places named at that number, and a
+  caller who names a business or building there gets the row that names it.
 - A part of two numbers and no words ("30 18, Exampleton") gives the place two numbers: when both
   sides give the second one, another second number is another place.
 - A longer town name that opens with the caller's town and continues ("Exampleton-North" or
