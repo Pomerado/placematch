@@ -1047,7 +1047,8 @@ impl Matcher {
         // country would have been the place too: the caller's address may be in that other country.
         // For the caller's own country (`home_row`), take the row PlaceMatch takes among the place's
         // rows that show it and no other ("..., WA" may be Western Australia) and list only those,
-        // when each row of the place says nothing that row or the caller does not ("..., Richmond
+        // when that row says all the caller does ("..., Kingston, Jamaica" may be a country not read
+        // here), each row of the place says nothing that row or the caller does not ("..., Richmond
         // 2753" beside "..., Richmond, VIC" may be another of its regions) and no row left out shows
         // the caller's country and no other (it may be misread); else keep a row taken that shows
         // it, and ask
@@ -1069,7 +1070,7 @@ impl Matcher {
                             let ctx = self.ctx(Some(&cc));
                             let words = |t: &str| Self::place_words(t, &parse::parse(&ctx, t));
                             let (caller, taken) = (words(query), words(rows[home[k]].text));
-                            if e.same.iter().all(|&j| Self::says_no_more(&words(rows[j].text), &[&caller, &taken])) {
+                            if Self::says_no_more(&caller, &[&taken]) && e.same.iter().all(|&j| Self::says_no_more(&words(rows[j].text), &[&caller, &taken])) {
                                 e.index = Some(home[k]);
                                 e.same = h.same.iter().map(|&j| home[j]).collect();
                                 e.notes = h.notes;

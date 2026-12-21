@@ -93,9 +93,9 @@ building name. A row must still confirm where the caller's place is:
   ways); a row that names the other of them as its country is still another place. When a row of
   the place shows nothing of the caller's country and a row left out for its country would also
   have been the place, the answer takes a row of the place that shows the country the caller gave
-  or wrote and no other (`WA` is also Western Australia's), and lists only those rows, when no
-  row of the place has a word (a state, postcode or country) that neither this row nor the caller
-  has. Otherwise, or when a row left out shows the caller's country and no other (it may be
+  or wrote and no other (`WA` is also Western Australia's), and lists only those rows, when this
+  row has every word the caller wrote and no row of the place has a word (a state, postcode or
+  country) that neither this row nor the caller has. Otherwise, or when a row left out shows the caller's country and no other (it may be
   misread), it keeps the row taken if that row shows the country, and asks otherwise. A country
   only read from the rows asks;
 - with no country given, a place name that is also a state's or province's (`Example Park, New
