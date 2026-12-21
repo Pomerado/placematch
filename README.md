@@ -145,7 +145,7 @@ The full policy is in [bench/POLICY.md](bench/POLICY.md). In short:
   only the address gets the plain address row, not one of the places named at that number, and a
   caller who names a business or building there gets the row that names it, unless that row has a
   word, such as a state, postcode or country, that neither the caller nor the address row has
-  (business names aside).
+  (business names aside), or shows nothing of the caller's country where the address row does.
 - A part of two numbers and no words ("30 18, Exampleton") gives the place two numbers: when both
   sides give the second one, another second number is another place.
 - A longer town name that opens with the caller's town and continues ("Exampleton-North" or
