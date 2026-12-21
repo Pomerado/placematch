@@ -728,12 +728,15 @@ fn a_korean_road_with_a_number_of_its_own_is_another_road() {
         ("서울 예제구 예제로 12", "서울 예제구 예제로5가길 12"),
         ("서울 예제구 예제로 12", "서울 예제구 예제로3가 12"),
         ("12 Yeje-ro, Yeje-gu, Seoul", "12 Yeje-ro 5-gil, Yeje-gu, Seoul"),
+        ("12 Yeje-ro, Yeje-gu, Seoul", "12 Yeje-ro 5na-gil, Yeje-gu, Seoul"),
     ] {
         let e = explain_in(&m, Some("KR"), q, &[row]);
         assert_eq!((e.outcome, e.rows[0].reasons.clone()), (Outcome::None, vec!["street_name"]), "{} {}", q, row);
     }
-    // the side road itself is still the caller's road
+    // the side road itself is still the caller's road, and a numbered neighbourhood ("2-ga") of
+    // the caller's neighbourhood is still the caller's area
     assert_eq!(explain_in(&m, Some("KR"), "12 Yeje-ro 5-gil, Yeje-gu, Seoul", &["서울 예제구 예제로5길 12"]).outcome, Outcome::Match);
+    assert_eq!(explain_in(&m, Some("KR"), "12 Yeje-ro, Yeje-dong, Yeje-gu, Seoul", &["12 Yeje-ro, Yejedong 2-ga, Yeje-gu, Seoul"]).outcome, Outcome::Match);
 }
 
 #[test]

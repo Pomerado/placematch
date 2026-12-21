@@ -574,11 +574,15 @@ fn text_eq(m: &Matcher, q: &Text, c: &Text, typo: bool) -> Tri {
     }
     // a different compass word is a different street, never a typo ("S Example" / "N Example")
     let typo = typo && directions(q) == directions(c);
-    // a numbered district of the same town ("Paris" vs "Paris 20e Arrondissement"); a Korean road's
-    // numbered side road or neighbourhood ("Yeje-ro" vs "Yeje-ro 5-gil", "Yeje-ro 3-ga") is another
+    // a numbered district of the same town ("Paris" vs "Paris 20e Arrondissement"); a numbered side
+    // road ("Yeje-ro 5-gil", "Yeje-ro 12beon-gil") or the numbered neighbourhood named after a road
+    // ("Yeje-ro 3-ga") is another place than the road
     for (a, b) in [(&q.key, &c.key), (&c.key, &q.key)] {
-        if a.len() >= 3 && b.len() > a.len() && b.starts_with(a.as_str()) && b[a.len()..].starts_with(|ch: char| ch.is_ascii_digit()) && !matches!(b[a.len()..].trim_start_matches(|ch: char| ch.is_ascii_digit()), "gil" | "beongil" | "gagil" | "ga") {
-            return Tri::Yes;
+        if a.len() >= 3 && b.len() > a.len() && b.starts_with(a.as_str()) && b[a.len()..].starts_with(|ch: char| ch.is_ascii_digit()) {
+            let rest = b[a.len()..].trim_start_matches(|ch: char| ch.is_ascii_digit());
+            if !(rest.ends_with("gil") || (rest == "ga" && (a.ends_with("lo") || a.ends_with("gil")))) {
+                return Tri::Yes;
+            }
         }
     }
     // token-wise with canonical synonyms and dotted abbreviations
