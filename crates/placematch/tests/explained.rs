@@ -626,6 +626,7 @@ fn a_town_in_brackets_and_a_basement_floor_tell_places_apart() {
     // the house number before the floor stays the house number, beside a "floor" typed elsewhere too
     assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 지하1층", &["서울 송파구 예제로 지하1층"]).outcome, Outcome::None);
     assert_eq!(explain_in(&m, None, "Floor Cafe, 서울 송파구 예제로 300 지하1층", &["Floor Cafe, 서울 송파구 예제로 지하1층"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 1~2층", &["서울 송파구 예제로 1~2층"]).outcome, Outcome::None);
     // and a building's number before a typed floor stays the building's, beside a name that holds 楼
     let q = "例酒楼, Tower 2 Floor 3, 200 Example Ave, Exampleton NSW 2000";
     assert_eq!(explain_in(&m, Some("AU"), q, &["例酒楼, Tower 2 Floor 3, 202 Example Ave, Exampleton NSW 2000"]).outcome, Outcome::None);

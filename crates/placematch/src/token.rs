@@ -36,9 +36,13 @@ impl CjkRules {
                 // Taiwanese sub-numbers: "6之6號" is house 6-6, not house 6
                 (r(r"(\d+)\s*之\s*(\d+)\s*(?:号|號)"), " no $1-$2 "),
                 (r(r"(\d+)\s*(?:号室|號室|室|호)"), " room $1 "),
-                // a basement floor ("B1층", "지하1층", "地下1階") is not that floor above ground
-                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{1} b$1 "),
-                (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{1} $1 "),
+                // a basement floor ("B1층", "지하1층", "地下1階") is not that floor above ground, and a
+                // range ("1~2층") is two floors, not a house number and a floor. The no-break space marks
+                // the level word written here: fold() turns a typed one into a space
+                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*[~〜-]\s*b?(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{a0} b$1 floor\u{a0} b$2 "),
+                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{a0} b$1 "),
+                (r(r"(^|[^\d-])(\d+)\s*[~〜-]\s*(\d+)\s*(?:階|楼|層|层|층)"), "$1 floor\u{a0} $2 floor\u{a0} $3 "),
+                (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{a0} $1 "),
                 (r(r"(\d+)\s*(?:号|號|번지|번)"), " no $1 "),
                 (r(r"(\d+)\s*-?\s*chome\s*,?\s*(\d+)\s*-?\s*ban(?:chi)?\s*,?\s*(\d+)\s*-?\s*go\b"), " $1-$2-$3 "),
                 // "3 Shonai-cho 6-chome": the lot number written before the town and its chome
@@ -146,7 +150,7 @@ fn tokenize_raw(folded: &str, jp: bool) -> Vec<Tok> {
             continue;
         }
         // the mark the CJK floor rules leave after the level word they write
-        if c == '\u{1}' {
+        if c == '\u{a0}' {
             flush(&mut cur, cur_sc, seg, &mut toks);
             if let Some(t) = toks.last_mut() {
                 t.cjk_floor = true;
