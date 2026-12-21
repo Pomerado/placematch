@@ -1005,8 +1005,8 @@ impl Matcher {
     }
 
     /// `decide` over the rows that may be in the caller's country; a row that shows another is
-    /// another place (`country`). `home_row`: the country is the caller's (given or written) or read
-    /// by `across_countries`, not guessed from the rows alone.
+    /// another place (`country`). `home_row`: the country is the caller's (given or written) or the
+    /// one `across_countries` reads by, not guessed from the rows or taken from one of them.
     fn decide_home(&self, query: &str, rows: &[Row], country: Option<&str>, inferred: bool, ranges: bool, home_row: bool) -> (Pick, Explained) {
         let away: Vec<bool> = match self.home_country(query, country) {
             Some(cc) => {
@@ -1063,6 +1063,7 @@ impl Matcher {
                     if !sub.is_empty() {
                         if let (Pick::Match(k), h) = self.decide_read(query, &sub, country, inferred, ranges) {
                             e.index = Some(home[k]);
+                            e.same = h.same.iter().map(|&j| home[j]).collect();
                             e.notes = h.notes;
                             e.cross_script = h.cross_script;
                             return (Pick::Match(home[k]), e);
@@ -1077,10 +1078,10 @@ impl Matcher {
     }
 
     /// With no country for the caller, the rows show two countries or more (see `row_countries`):
-    /// read by each, and when two of them answer differently (a match on all the rows of its place,
-    /// or a question on its rows), the caller's address may be in either country, so ask ("10 Main
-    /// St, Vancouver" beside rows in Washington and British Columbia, with or without a row that
-    /// shows no country).
+    /// read by each, and when two of them answer differently (the row a match takes or all the rows
+    /// of its place, or a question on its rows), the caller's address may be in either country, so
+    /// ask ("10 Main St, Vancouver" beside rows in Washington and British Columbia, with or without
+    /// a row that shows no country).
     fn across_countries(&self, query: &str, rows: &[Row], ranges: bool, read: &Explained) -> Option<(Pick, Explained)> {
         let mut shown: Vec<&str> = Vec::new();
         for r in rows {
@@ -1093,12 +1094,12 @@ impl Matcher {
         if shown.len() < 2 {
             return None;
         }
-        let mut taken: Vec<(bool, Vec<usize>)> = Vec::new();
+        let mut taken: Vec<(Option<usize>, Vec<usize>)> = Vec::new();
         for c in shown.iter().take(4) {
             let (p, e) = self.decide_home(query, rows, Some(c), true, ranges, true);
             let ids = match p {
-                Pick::Match(_) => (true, e.same),
-                Pick::Ambiguous(v) => (false, v),
+                Pick::Match(i) => (Some(i), e.same),
+                Pick::Ambiguous(v) => (None, v),
                 Pick::None => continue,
             };
             if !taken.contains(&ids) {
@@ -3704,7 +3705,7 @@ impl Matcher {
         let given = self.country_code(options.country);
         let inferred = if given.is_none() { self.infer_country(query, &texts) } else { None };
         let country = given.or(inferred.as_deref());
-        let home_row = inferred.is_none() || self.home_country(query, None).is_some();
+        let home_row = self.home_country(query, given).is_some();
         let read = self.st_second_read(|| self.decide_home(query, rows, country, inferred.is_some(), true, home_row), |r| r.1.outcome == Outcome::Match, |r| r.1.outcome == Outcome::None);
         let (p, e) = self.named_loosened(query, rows, country, inferred.is_some(), read);
         let mut e = Self::unless_cut(p, e, &lost, query_lost).1;
@@ -3724,8 +3725,8 @@ impl Matcher {
         let texts: Vec<&str> = rows.iter().map(|r| r.text).collect();
         let country = self.country_code(country);
         let inferred = if country.is_none() { self.infer_country(query, &texts) } else { None };
+        let home_row = self.home_country(query, country).is_some();
         let country = country.or(inferred.as_deref());
-        let home_row = inferred.is_none() || self.home_country(query, None).is_some();
         let read = self.st_second_read(|| self.decide_home(query, &rows, country, inferred.is_some(), false, home_row), |r| matches!(r.0, Pick::Match(_)), |r| matches!(r.0, Pick::None));
         let (p, e) = self.named_loosened(query, &rows, country, inferred.is_some(), read);
         Self::unless_cut(p, e, &lost, query_lost).0
@@ -4105,8 +4106,17 @@ impl Matcher {
         // most complete one
         // (the most complete: the most of the caller's own place names, then the fewest the caller
         // did not name, so a row that adds a town or district is not taken over one that adds none)
+        // (a listing that names the caller's business is taken over the one taken without it only
+        // when it shows no place the caller did not write that that one does not show: "Example
+        // Cafe, ..., NSW" is not taken over "..., TX")
         let other_name = |i: usize| !q.business.iter().any(|a| cs[i].business.iter().any(|b| text_eq(self, a, b, false) == Tri::Yes));
-        let best = clusters[0].iter().copied().min_by_key(|&i| (cs[i].units != q.units && cs[i].alt.as_ref().map_or(true, |a| a.units != q.units), ranged[i], rewritten[i], other_name(i), cs[i].business.len(), usize::MAX - kept(i), added(i))).unwrap();
+        let units = |i: usize| cs[i].units != q.units && cs[i].alt.as_ref().map_or(true, |a| a.units != q.units);
+        let plain = &cs[clusters[0].iter().copied().min_by_key(|&i| (units(i), ranged[i], rewritten[i], cs[i].business.len(), usize::MAX - kept(i), added(i))).unwrap()];
+        let within = |i: usize| {
+            cs[i].localities.iter().all(|t| named(t) || plain.localities.iter().any(|u| text_eq(self, t, u, false) == Tri::Yes))
+                && cs[i].regions.iter().chain(&cs[i].countries).all(|k| [&plain.regions, &plain.countries, &q.regions, &q.countries].iter().any(|v| v.contains(k)))
+        };
+        let best = clusters[0].iter().copied().filter(|&i| within(i)).min_by_key(|&i| (units(i), ranged[i], rewritten[i], other_name(i), cs[i].business.len(), usize::MAX - kept(i), added(i))).unwrap();
         // a row read across scripts: its street or town is written in another script than the caller's
         let across = |i: usize| {
             let (c, qq) = (&cs[i], &q);

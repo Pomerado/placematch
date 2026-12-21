@@ -93,8 +93,8 @@ building name. A row must still confirm where the caller's place is:
   ways); a row that names the other of them as its country is still another place. When the row
   taken shows nothing of the caller's country (for a country only read from the rows, any row of
   the place) and a row left out for its country would also have been the place, the answer takes
-  a row of the place that shows the country the caller gave or wrote, and asks when none does or
-  the country was only read from the rows;
+  a row of the place that shows the country the caller gave or wrote, lists only those rows, and
+  asks when none does or the country was only read from the rows;
 - with no country given, a place name that is also a state's or province's (`Example Park, New
   York`) does not confirm a row in another town of that state: it may be the city.
 
@@ -206,7 +206,9 @@ Business listings count: `Cafe Luna, 10 Main St, Springfield` is the same place 
 10 Main St, Springfield`) when the words after the address hold no number and no street, direction,
 unit, level, entrance or house-number word; `10 Main St North, 10 Main St`, `10 Main St Apt 4, 10
 Main St` and `10 AB, 10, Main St`, whose next part names no street, are not read that way. Among the rows of the caller's place, the listing that names the business or building the
-caller named is taken, else the address alone over the listings named at it.
+caller named is taken, else the address alone over the listings named at it; a listing that shows
+a place the caller did not write and the address alone does not (`Example Cafe, 10 Main St,
+Perth, NSW` beside `10 Main St, Perth, TX`) is not taken over it.
 
 Equivalent spellings: abbreviations, diacritics and their folds, case, punctuation, component
 order, native digits, Japanese `1丁目2番3号` and `1-2-3`, joined or split compound street names,
