@@ -1044,7 +1044,8 @@ impl Matcher {
             .collect();
         // the row taken shows nothing of the caller's country, and a row left out for its country
         // would have been the place too: the caller's address may be in that other country, so take
-        // the place's first row that shows the caller's country, and ask when none does
+        // the row PlaceMatch takes among the place's rows that show the caller's country, and ask
+        // when none does
         if let Pick::Match(i) = p {
             if !self.shows_country(rows[i].text, &cc) {
                 let all = self.decide_read(query, rows, country, inferred, ranges);
@@ -1054,11 +1055,15 @@ impl Matcher {
                     Pick::None => false,
                 } || all.1.same.iter().any(|&j| away[j]);
                 if rival {
-                    if let Some(&j) = e.same.iter().find(|&&j| self.shows_country(rows[j].text, &cc)) {
-                        e.index = Some(j);
-                        e.notes = e.rows[j].notes.clone();
-                        e.cross_script = e.rows[j].reasons.contains(&"cross_script");
-                        return (Pick::Match(j), e);
+                    let home: Vec<usize> = e.same.iter().copied().filter(|&j| self.shows_country(rows[j].text, &cc)).collect();
+                    let sub: Vec<Row> = home.iter().map(|&j| rows[j]).collect();
+                    if !sub.is_empty() {
+                        if let (Pick::Match(k), h) = self.decide_read(query, &sub, country, inferred, ranges) {
+                            e.index = Some(home[k]);
+                            e.notes = h.notes;
+                            e.cross_script = h.cross_script;
+                            return (Pick::Match(home[k]), e);
+                        }
                     }
                     let reports = e.rows.clone();
                     return (Pick::Ambiguous(vec![i]), Explained::ambiguous(vec![i], vec!["place_unconfirmed"], reports));
@@ -1069,9 +1074,10 @@ impl Matcher {
     }
 
     /// With no country for the caller, the rows show two countries or more (see `row_countries`):
-    /// read by each, and when two of them take different places (all the rows of each), the
-    /// caller's address may be in either country, so ask ("10 Main St, Vancouver" beside rows in
-    /// Washington and British Columbia, with or without a row that shows no country).
+    /// read by each, and when two of them answer differently (a match on all the rows of its place,
+    /// or a question on its rows), the caller's address may be in either country, so ask ("10 Main
+    /// St, Vancouver" beside rows in Washington and British Columbia, with or without a row that
+    /// shows no country).
     fn across_countries(&self, query: &str, rows: &[Row], ranges: bool, read: &Explained) -> Option<(Pick, Explained)> {
         let mut shown: Vec<&str> = Vec::new();
         for r in rows {
@@ -1084,12 +1090,12 @@ impl Matcher {
         if shown.len() < 2 {
             return None;
         }
-        let mut taken: Vec<Vec<usize>> = Vec::new();
+        let mut taken: Vec<(bool, Vec<usize>)> = Vec::new();
         for c in shown.iter().take(4) {
             let (p, e) = self.decide_home(query, rows, Some(c), true, ranges);
             let ids = match p {
-                Pick::Match(_) => e.same,
-                Pick::Ambiguous(v) => v,
+                Pick::Match(_) => (true, e.same),
+                Pick::Ambiguous(v) => (false, v),
                 Pick::None => continue,
             };
             if !taken.contains(&ids) {
@@ -1099,7 +1105,7 @@ impl Matcher {
         if taken.len() < 2 {
             return None;
         }
-        let mut ids: Vec<usize> = taken.concat();
+        let mut ids: Vec<usize> = taken.into_iter().flat_map(|t| t.1).collect();
         ids.sort();
         ids.dedup();
         Some((Pick::Ambiguous(ids.clone()), Explained::ambiguous(ids, vec!["several_places"], read.rows.clone())))
