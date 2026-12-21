@@ -11,14 +11,11 @@ pub struct Tok {
     pub num: bool,
     /// written as an abbreviation (followed by a dot)
     pub abbr: bool,
-    /// the level word a Korean, Japanese or Chinese floor rule wrote ("1층" is "floor 1"), not typed
-    pub cjk_floor: bool,
 }
 
 pub struct CjkRules {
     rules: Vec<(Regex, &'static str)>,
     kr_ho: Regex,
-    floor_range: Regex,
 }
 
 impl CjkRules {
@@ -37,12 +34,10 @@ impl CjkRules {
                 // Taiwanese sub-numbers: "6之6號" is house 6-6, not house 6
                 (r(r"(\d+)\s*之\s*(\d+)\s*(?:号|號)"), " no $1-$2 "),
                 (r(r"(\d+)\s*(?:号室|號室|室|호)"), " room $1 "),
-                // a basement floor ("B1층", "지하1층", "地下1階") is not that floor above ground, and a
-                // basement range ("지하1~2층") is two of them. The no-break space marks the level word
-                // written here: fold() turns a typed one into a space
-                (r(r"(?:\bb|지하|地下)\s*(\d+)(?:\s*,?\s*[~〜∼‐‑‒–—―−/&+·、至到-]\s*,?\s*|\.)b?(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{a0} b$1 floor\u{a0} b$2 "),
-                (r(r"(?:\bb|지하|地下)\s*(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{a0} b$1 "),
-                (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor\u{a0} $1 "),
+                // a basement floor ("B1층", "지하1층", "地下1階") is that floor below ground, written as its own
+                // part so the number before it stays the house number
+                (r(r"(?:\bb|(?:지하|地下)\s*)(\d+)\s*(?:階|楼|層|层|층)"), ", floor b$1 "),
+                (r(r"(\d+)\s*(?:階|楼|層|层|층)"), " floor $1 "),
                 (r(r"(\d+)\s*(?:号|號|번지|번)"), " no $1 "),
                 (r(r"(\d+)\s*-?\s*chome\s*,?\s*(\d+)\s*-?\s*ban(?:chi)?\s*,?\s*(\d+)\s*-?\s*go\b"), " $1-$2-$3 "),
                 // "3 Shonai-cho 6-chome": the lot number written before the town and its chome
@@ -53,7 +48,6 @@ impl CjkRules {
                 (r(r"〒"), " "),
             ],
             kr_ho: r(r"\b(\d+)\s*-?\s*ho\b"),
-            floor_range: r(r"(^|[^\d‐‑‒–—―−b하下-])(\d+)\s*,?\s*[~〜∼‐‑‒–—―−/&+.·、至到-]\s*,?\s*(\d+)\s*(?:階|楼|層|层|층)"),
         }
     }
 
@@ -72,15 +66,6 @@ impl CjkRules {
         }
         // "10번길" is a road ("road 10, lane"), not house number 10
         let mut t = cjk_numerals(s).replace("번길", "\u{E000}");
-        // floors in a range or list ("1~2층", "1∼2층", "1至2层", "1/2층") are two floors, not a house
-        // number and a floor, when they count up: "100/2层" is house 100, floor 2
-        t = self
-            .floor_range
-            .replace_all(&t, |c: &regex_lite::Captures| match (c[2].parse::<u64>(), c[3].parse::<u64>()) {
-                (Ok(a), Ok(b)) if a < b => format!("{} floor\u{a0} {a} floor\u{a0} {b} ", &c[1]),
-                _ => c[0].to_string(),
-            })
-            .into_owned();
         for (re, rep) in &self.rules {
             if re.is_match(&t) {
                 t = re.replace_all(&t, *rep).into_owned();
@@ -141,7 +126,7 @@ fn tokenize_raw(folded: &str, jp: bool) -> Vec<Tok> {
     let flush = |cur: &mut String, sc: Script, seg: usize, toks: &mut Vec<Tok>| {
         if !cur.is_empty() {
             let num = cur.chars().next().map_or(false, |c| c.is_ascii_digit());
-            toks.push(Tok { s: std::mem::take(cur), seg, script: if num { Script::Digit } else { sc }, num, abbr: false, cjk_floor: false });
+            toks.push(Tok { s: std::mem::take(cur), seg, script: if num { Script::Digit } else { sc }, num, abbr: false });
         }
     };
     let n = chars.len();
@@ -156,15 +141,7 @@ fn tokenize_raw(folded: &str, jp: bool) -> Vec<Tok> {
         }
         if c == '#' {
             flush(&mut cur, cur_sc, seg, &mut toks);
-            toks.push(Tok { s: "#".into(), seg, script: Script::Other, num: false, abbr: false, cjk_floor: false });
-            continue;
-        }
-        // the mark the CJK floor rules leave after the level word they write
-        if c == '\u{a0}' {
-            flush(&mut cur, cur_sc, seg, &mut toks);
-            if let Some(t) = toks.last_mut() {
-                t.cjk_floor = true;
-            }
+            toks.push(Tok { s: "#".into(), seg, script: Script::Other, num: false, abbr: false });
             continue;
         }
         if (c == '-' || c == '/' || c == '‐' || c == '−') && !cur.is_empty() {

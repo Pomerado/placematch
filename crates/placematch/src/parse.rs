@@ -628,12 +628,9 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             used[k] = true;
         }
     }
-    // number followed by a level word ("3e étage", "2. OG"). A floor read off Korean, Japanese or
-    // Chinese ("1층", "地下1階") follows the house number: a number after a word, before such a floor,
-    // is the house number ("예제로 300 1층")
+    // number followed by a level word ("3e étage", "2. OG")
     for k in 0..n.saturating_sub(1) {
-        let house_before_floor = toks[k + 1].cjk_floor && used[k + 1] && (0..k).any(|q| toks[q].seg == toks[k].seg && !used[q] && !toks[q].num);
-        if toks[k].num && !used[k] && !house_before_floor && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
+        if toks[k].num && !used[k] && toks[k + 1].seg == toks[k].seg && is_start(k + 1) {
             let sp = span_at(k + 1).unwrap();
             let wl: usize = toks[k + 1..k + 1 + sp.len].iter().map(|t| t.s.chars().count()).sum();
             let segk = toks[k].seg;
