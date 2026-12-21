@@ -457,6 +457,9 @@ fn two_countries_places_ask_and_the_row_naming_the_callers_business_is_taken() {
     assert_eq!(explain(&m, "10 Main St, Perth", &["10 Main St, Perth", "10 Main St, Perth, WA", "10 Main St, Perth WA 6000"]).outcome, Outcome::Ambiguous);
     // or the caller wrote what that row does not
     assert_eq!(explain(&m, "10 Main St, Kingston, Jamaica", &["10 Main St, Kingston, Jamaica", "10 Main St, Kingston, NY 12401", "10 Main St, Kingston, ON"]).outcome, Outcome::Ambiguous);
+    // and a row taken that shows the caller's country lists only the rows that show it
+    let e = explain_in(&m, None, "Example Cafe, 10 Main St, Kingston, USA", &["10 Main St, Kingston, Jamaica", "Example Cafe, 10 Main St, Kingston, USA", "10 Main St, Kingston, ON"]);
+    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(1), vec![1]));
     assert_eq!(explain_in(&m, Some("AU"), "10 Main St, Richmond", &["10 Main St, Richmond 2753", "10 Main St, Richmond, VIC", "10 Main St, Richmond, BC"]).outcome, Outcome::Ambiguous);
     assert_eq!(explain_in(&m, Some("CA"), "10 Main St, London", &["10 Main St, London", "10 Main St, London, ON", "10 Main St, London V6B 1A1", "10 Main St, London, KY"]).outcome, Outcome::Ambiguous);
     // but asks when a row left out for its country shows the caller's (a business name opening

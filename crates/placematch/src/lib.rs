@@ -1051,7 +1051,7 @@ impl Matcher {
         // here), each row of the place says nothing that row or the caller does not ("..., Richmond
         // 2753" beside "..., Richmond, VIC" may be another of its regions) and no row left out shows
         // the caller's country and no other (it may be misread); else keep a row taken that shows
-        // it, and ask
+        // it, listing only the rows that show it, and ask
         if let Pick::Match(i) = p {
             let shown = |j: usize| self.shows_country(rows[j].text, &cc);
             if !e.same.iter().all(|&j| shown(j)) {
@@ -1080,6 +1080,7 @@ impl Matcher {
                         }
                     }
                     if home_row && shown(i) {
+                        e.same.retain(|&j| shown(j));
                         return (p, e);
                     }
                     let reports = e.rows.clone();
