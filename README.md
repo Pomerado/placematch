@@ -211,7 +211,11 @@ readings from the Unicode Han database: a romanization matches when it splits, i
 reading for each character (Hepburn or Kunrei for Japanese, with long vowels written or not and the
 sound changes of compound names; Hanyu Pinyin, Wade-Giles or Tongyong for Chinese). Thai names
 are compared with their romanizations by consonant sounds. Korean road names ("예제대로1418번길",
-"Yeje-daero 1418beon-gil") are read as one word in both scripts. A Japanese place name whose
+"Yeje-daero 1418beon-gil") are read as one word in both scripts. Hangul words after a Korean
+road's house number, up to the next comma, name its building ("서울 예제구 예제로 12 예제타워"),
+read as a business name, so a row that adds the building's name is still the caller's address;
+words there with a number or a Latin letter, or that may be a wing, room, floor or district
+("101-1001", "B1", "가동", "별관", "지하", "서초구"), keep the plain reading. A Japanese place name whose
 reading is not built from its characters' listed readings gets `ambiguous` or `none`, never a
 guess. Cities whose names share a reading ("福州" and "抚州", both "Fuzhou") ask unless a
 province confirms the one meant.

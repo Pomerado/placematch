@@ -1062,3 +1062,23 @@ fn a_lone_row_under_another_town_or_rows_with_a_unit_are_asked_about_and_a_read_
     assert_eq!(explain(&m, "10 Example St, Downtown, Springfield, IL", &["10 Example St, Uptown, Springfield, IL"]).outcome, Outcome::None);
     assert_eq!(explain_in(&m, Some("BR"), "Rua Exemplo 10, Centro, São Paulo, SP", &["Rua Exemplo 10, Mooca, São Paulo, SP"]).outcome, Outcome::None);
 }
+
+#[test]
+fn words_after_a_korean_roads_house_number_name_its_building() {
+    let m = Matcher::new();
+    let q = "서울특별시 예제구 예제로 12";
+    assert_eq!(explain_in(&m, Some("KR"), q, &["서울 예제구 예제로 12 예제타워"]).outcome, Outcome::Match);
+    assert_eq!(explain_in(&m, Some("KR"), "서울 예제구 예제로 12 예제타워", &["서울 예제구 예제로 12"]).outcome, Outcome::Match);
+    // another number, or words that may be a unit, are still not the caller's place
+    assert_eq!(explain_in(&m, Some("KR"), q, &["서울 예제구 예제로 120 예제타워"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), q, &["서울 예제구 예제로 12 예제타워 1201"]).outcome, Outcome::None);
+    // only the building's own part is read as its name: a town written after it is still a town
+    assert_eq!(explain_in(&m, Some("KR"), "예제시 남구 예제로 12", &["남구 예제로 12 예제빌딩, 다른시"]).outcome, Outcome::None);
+    // with no country given too, a numbered side road is another road, with or without a building
+    for row in ["서울 예제구 예제로5길 12", "서울 예제구 예제로5길 12 예제타워", "서울 예제구 예제로1418번길 12 예제타워"] {
+        assert_eq!(explain_in(&m, None, "서울 예제구 예제로 12", &[row]).outcome, Outcome::None, "{}", row);
+    }
+    assert_eq!(explain_in(&m, None, "서울 예제구 예제로5길 12", &["서울 예제구 예제로5길 12 예제타워"]).outcome, Outcome::Match);
+    // the building is not the town when the road is written first
+    assert_eq!(explain_in(&m, None, "예제로5길 12 예제타워, 예제구", &["예제로5길 12, 예제구"]).outcome, Outcome::Match);
+}
