@@ -172,23 +172,27 @@ pub struct Explained {
     /// With no country given: the country the texts were read by, when they show one (see
     /// `Matcher::infer_country`); `None` when the caller gave one or the texts do not show one.
     pub inferred_country: Option<String>,
+    /// `ambiguous` with no country for the caller: rows of two countries or more, each read by its
+    /// own country, answer differently, so the caller's place may be in either (`several_places`;
+    /// see `across_countries`).
+    pub several_countries: bool,
 }
 
 impl Explained {
     fn none(rows: Vec<RowReport>) -> Explained {
-        Explained { outcome: Outcome::None, index: None, same: vec![], reasons: vec![], notes: vec![], cross_script: false, prefer_on_read: None, rows, unit: None, inferred_country: None }
+        Explained { outcome: Outcome::None, index: None, same: vec![], reasons: vec![], notes: vec![], cross_script: false, prefer_on_read: None, rows, unit: None, inferred_country: None, several_countries: false }
     }
 
     fn ambiguous(same: Vec<usize>, reasons: Vec<&'static str>, rows: Vec<RowReport>) -> Explained {
         let mut reasons = reasons;
         reasons.sort_by_key(|r| AMBIGUITY_REASONS.iter().position(|x| x == r));
         reasons.dedup();
-        Explained { outcome: Outcome::Ambiguous, index: None, same, reasons, notes: vec![], cross_script: false, prefer_on_read: None, rows, unit: None, inferred_country: None }
+        Explained { outcome: Outcome::Ambiguous, index: None, same, reasons, notes: vec![], cross_script: false, prefer_on_read: None, rows, unit: None, inferred_country: None, several_countries: false }
     }
 
     /// The answer as one line of JSON: `outcome` ("match", "none", "ambiguous"), `index`, `same`,
     /// `reasons`, `notes`, `cross_script`, `prefer_on_read`, `rows` (each `verdict` and `reasons`),
-    /// `unit` and `inferred_country` (a string or null).
+    /// `unit`, `inferred_country` (a string or null) and `several_countries`.
     pub fn to_json(&self) -> String {
         fn words(v: &[&str]) -> String {
             format!("[{}]", v.iter().map(|w| format!("\"{}\"", w)).collect::<Vec<_>>().join(","))
@@ -230,7 +234,7 @@ impl Explained {
             o
         }
         format!(
-            "{{\"outcome\":\"{}\",\"index\":{},\"same\":[{}],\"reasons\":{},\"notes\":{},\"cross_script\":{},\"prefer_on_read\":{},\"rows\":[{}],\"unit\":{},\"inferred_country\":{}}}",
+            "{{\"outcome\":\"{}\",\"index\":{},\"same\":[{}],\"reasons\":{},\"notes\":{},\"cross_script\":{},\"prefer_on_read\":{},\"rows\":[{}],\"unit\":{},\"inferred_country\":{},\"several_countries\":{}}}",
             outcome,
             opt(self.index),
             self.same.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(","),
@@ -240,7 +244,8 @@ impl Explained {
             opt(self.prefer_on_read),
             rows.join(","),
             text(&self.unit),
-            text(&self.inferred_country)
+            text(&self.inferred_country),
+            self.several_countries
         )
     }
 }
@@ -1153,7 +1158,7 @@ impl Matcher {
         let mut ids: Vec<usize> = taken.into_iter().flat_map(|t| t.1).chain(if one { read.same.clone() } else { vec![] }).collect();
         ids.sort();
         ids.dedup();
-        Some((Pick::Ambiguous(ids.clone()), Explained::ambiguous(ids, vec!["several_places"], read.rows.clone())))
+        Some((Pick::Ambiguous(ids.clone()), Explained { several_countries: true, ..Explained::ambiguous(ids, vec!["several_places"], read.rows.clone()) }))
     }
 
     /// The countries a row may be in: those `country_evidence` reads, else, in a row of three parts

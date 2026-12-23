@@ -61,6 +61,8 @@ assert_eq!(e.notes, vec!["unit_not_listed"]); // type the unit into the site's o
 - `unit`: the caller's unit as the caller wrote it ("Apt 3", "#4B", "Suite 200"), whatever the
   outcome, so a picker can type it into the site's own unit field.
 - `inferred_country`: with no country given, the country the texts were read by (below).
+- `several_countries`: an `ambiguous` answer with no country given asks because rows of two
+  countries, each read by its own, answer differently (below).
 
 ### Without a country
 

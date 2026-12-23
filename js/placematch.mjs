@@ -13,7 +13,7 @@ const checkText = (what, s) => {
   if (s.length > LIMITS.textLength) throw new RangeError(`${what} is ${s.length} characters; PlaceMatch takes at most ${LIMITS.textLength}`);
 };
 
-const NONE = Object.freeze({ outcome: "none", index: null, same: [], reasons: [], notes: [], cross_script: false, prefer_on_read: null, rows: [], unit: null, inferred_country: null });
+const NONE = Object.freeze({ outcome: "none", index: null, same: [], reasons: [], notes: [], cross_script: false, prefer_on_read: null, rows: [], unit: null, inferred_country: null, several_countries: false });
 
 export async function load(bytes) {
   const t0 = performance.now();

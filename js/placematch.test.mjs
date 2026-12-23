@@ -57,7 +57,7 @@ test("the caller's unit comes back as written, and a country the texts show is r
 });
 
 test("no rows is none, and a row holding the separator is refused", () => {
-  assert.deepEqual(m.pickExplained("10 Example St", []), { outcome: "none", index: null, same: [], reasons: [], notes: [], cross_script: false, prefer_on_read: null, rows: [], unit: null, inferred_country: null });
+  assert.deepEqual(m.pickExplained("10 Example St", []), { outcome: "none", index: null, same: [], reasons: [], notes: [], cross_script: false, prefer_on_read: null, rows: [], unit: null, inferred_country: null, several_countries: false });
   assert.throws(() => m.pickExplained("10 Example St", ["a\u0001b"]), TypeError);
 });
 
