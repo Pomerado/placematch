@@ -33,7 +33,7 @@
 {"id": "w51", "country": "US", "task": "pick", "query": "12 Main St, Springfield, IL", "candidates": ["See more results for \"12 Main St, Springfield, IL\""], "expected": "none", "accept": []}
 {"id": "w52", "country": "US", "task": "pick", "query": "Example Park", "candidates": ["Example Park, Springfield, IL", "Search for Example Park"], "expected": "match", "accept": [0]}
 {"id": "w53", "country": "US", "task": "pick", "query": "Example Park", "candidates": ["See more results for Example Park"], "expected": "none", "accept": []}
-{"id": "w54", "country": "US", "task": "pick", "query": "Example Center, Springfield, IL", "candidates": ["Example Center, Springfield, IL", "Jane Q. Example Center, Springfield, IL"], "expected": "ambiguous", "accept": []}
+{"id": "w54", "country": "US", "task": "pick", "query": "Example Center, Springfield, IL", "candidates": ["Example Center, Springfield, IL, USA", "Jane Q. Example Center, Springfield, IL"], "expected": "ambiguous", "accept": []}
 {"id": "w55", "country": "US", "task": "pick", "query": "Example Park", "candidates": ["Example Park, Springfield, IL", "Example Park - See all results"], "expected": "match", "accept": [0]}
 {"id": "w60", "country": "DE", "task": "pick", "query": "Munich", "candidates": ["München, Deutschland"], "expected": "match", "accept": [0]}
 {"id": "w61", "country": "IT", "task": "pick", "query": "Rome", "candidates": ["Roma, Italia"], "expected": "match", "accept": [0]}
