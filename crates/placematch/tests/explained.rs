@@ -454,6 +454,74 @@ fn a_country_the_texts_show_is_read_when_none_is_given() {
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(0)));
 }
 
+/// Read by each country the rows show, two places ask even when both take the same row; among the
+/// rows of the caller's place, the one that names the caller's business is taken.
+#[test]
+fn two_countries_places_ask_and_the_row_naming_the_callers_business_is_taken() {
+    let m = Matcher::new();
+    // a row with no country beside rows in Washington and British Columbia
+    let e = explain_in(&m, None, "10 Main St, Vancouver", &["10 Main St, Vancouver", "Cafe A, 10 Main St, Vancouver, WA", "Cafe B, 10 Main St, Vancouver, BC"]);
+    assert_eq!((e.outcome, e.reasons), (Outcome::Ambiguous, vec!["several_places"]));
+    // the row with no country names the caller's business: still asked, and a caller in the US
+    // gets the row in Washington
+    let rows = ["Example Cafe, 10 Main St, Vancouver", "10 Main St, Vancouver, WA 98660", "10 Main St, Vancouver, BC"];
+    assert_eq!(explain_in(&m, None, "Example Cafe, 10 Main St, Vancouver", &rows).outcome, Outcome::Ambiguous);
+    let e = explain(&m, "Example Cafe, 10 Main St, Vancouver", &rows);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+    // and the row PlaceMatch takes among the rows in Washington
+    let rows = ["Other Grill, 10 Main St, Vancouver, WA 98660", "10 Main St, Vancouver, WA 98660", "10 Main St, Vancouver", "10 Main St, Vancouver, BC"];
+    assert_eq!(explain(&m, "10 Main St, Vancouver", &rows).index, Some(1));
+    // and lists only the rows that show the caller's country
+    let e = explain(&m, "10 Main St, Perth", &["10 Main St, Perth", "10 Main St, Perth, TX", "10 Main St, Perth, ON"]);
+    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(1), vec![1]));
+    // but asks when a row of the place says more than that row and the caller (another of the
+    // country's regions), or that row's state is another country's too
+    assert_eq!(explain(&m, "10 Main St, Perth", &["10 Main St, Perth", "10 Main St, Perth, WA", "10 Main St, Perth WA 6000"]).outcome, Outcome::Ambiguous);
+    // or the caller wrote what that row does not
+    assert_eq!(explain(&m, "10 Main St, Kingston, Jamaica", &["10 Main St, Kingston, Jamaica", "10 Main St, Kingston, NY 12401", "10 Main St, Kingston, ON"]).outcome, Outcome::Ambiguous);
+    // and a row taken that shows the caller's country lists only the rows that show it
+    let e = explain_in(&m, None, "Example Cafe, 10 Main St, Kingston, USA", &["10 Main St, Kingston, Jamaica", "Example Cafe, 10 Main St, Kingston, USA", "10 Main St, Kingston, ON"]);
+    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(1), vec![1]));
+    assert_eq!(explain_in(&m, Some("AU"), "10 Main St, Richmond", &["10 Main St, Richmond 2753", "10 Main St, Richmond, VIC", "10 Main St, Richmond, BC"]).outcome, Outcome::Ambiguous);
+    assert_eq!(explain_in(&m, Some("CA"), "10 Main St, London", &["10 Main St, London", "10 Main St, London, ON", "10 Main St, London V6B 1A1", "10 Main St, London, KY"]).outcome, Outcome::Ambiguous);
+    // but asks when a row left out for its country shows the caller's (a business name opening
+    // with a number may be misread)
+    let rows = ["1450 Example St, Exampleton, NV 89501", "1450 Example St, Exampleton", "24 Hour Fitness, 1450 Example St, Exampleton, CA"];
+    assert_eq!(explain(&m, "1450 Example St, Exampleton", &rows).outcome, Outcome::Ambiguous);
+    // one country's question beside another's match on the same rows asks, and so does each
+    // country's question, and a country guessed from the rows when a row in another would be the
+    // place too
+    assert_eq!(explain_in(&m, None, "10 Main St, Kingston", &["10 Main St, Kingston, Jamaica", "10 Main St, Kingston, NY 12401", "10 Main St, Kingston, ON"]).outcome, Outcome::Ambiguous);
+    assert_eq!(explain_in(&m, None, "10 Main St, Springfield", &["10 Main St, Springfield, QLD", "10 Main St, Springfield, WA"]).outcome, Outcome::Ambiguous);
+    assert_eq!(explain_in(&m, None, "10 Main St, Perth", &["10 Main St, Perth, NSW", "10 Main St, Perth, Jamaica"]).outcome, Outcome::Ambiguous);
+    assert_eq!(explain_in(&m, None, "12 Example St", &["12 Example St", "12 Example St, Springfield, IL 62701", "12 Example St, London, ON"]).outcome, Outcome::Ambiguous);
+    assert_eq!(explain_in(&m, None, "Example Cafe, 12 Example St", &["12 Example St, Springfield", "Example Cafe, 12 Example St, Springfield, IL 62701", "12 Example St, Springfield, ON"]).outcome, Outcome::Ambiguous);
+    let rows = ["Other Grill, 12 Example St, Springfield, IL 62701", "12 Example St, Springfield, IL 62701", "Example Cafe, 12 Example St, Springfield, IL 62701"];
+    let e = explain(&m, "Example Cafe, 12 Example St, Springfield, IL 62701", &rows);
+    assert_eq!((e.outcome, e.index, e.same), (Outcome::Match, Some(2), vec![0, 1, 2]));
+    // but not one that shows a place the caller did not write and the address row does not (a
+    // business name's words are not the caller's place), or one that shows nothing of the caller's
+    // country where the address row does
+    let rows = ["Example Cafe, 10 Main St, Vancouver", "10 Main St, Vancouver, WA 98660", "10 Main St, Vancouver, Canada"];
+    assert_eq!(explain(&m, "Example Cafe, 10 Main St, Vancouver", &rows).index, Some(1));
+    for (cc, q, rows) in [
+        ("US", "Example Cafe, 10 Main St, Perth", ["10 Main St, Perth, TX", "Example Cafe, 10 Main St, Perth, NSW"]),
+        ("GB", "Example Cafe, 10 Main St, Richmond", ["10 Main St, Richmond", "Example Cafe, 10 Main St, Richmond, QLD"]),
+        ("US", "Example Cafe, 10 Main St, Kingston", ["10 Main St, Kingston, NY 12401", "Example Cafe, 10 Main St, Kingston, Jamaica"]),
+        ("US", "Example Cafe, 10 Main St, London", ["10 Main St, London, KY 40741", "Example Cafe, 10 Main St, London ON"]),
+        ("AU", "Example Cafe, 12 Main St, Exampleton", ["12 Main St, Exampleton, NSW", "Example Cafe, 12 Main St, Exampleton 4000"]),
+        ("AU", "Example Cafe, 4000 Main St, Exampleton", ["4000 Main St, Exampleton, NSW", "Example Cafe, 4000 Main St, Exampleton 4000"]),
+        ("US", "Jamaica Grill, 10 Main St, Kingston", ["10 Main St, Kingston, NY 12401", "Jamaica Grill, 10 Main St, Kingston, Jamaica"]),
+        ("US", "Cafe On Main, 10 Main St, London", ["10 Main St, London, KY 40741", "Cafe On Main, 10 Main St, London ON"]),
+    ] {
+        assert_eq!(explain_in(&m, Some(cc), q, &rows).index, Some(0));
+    }
+    // beside a business whose name opens with a number: another row of the place gives the postcode
+    let rows = ["1450 Example St, Exampleton, CA 95999", "Example Cafe, 1450 Example St, Exampleton, CA", "7-Eleven, 1450 Example St, Exampleton, CA 95999"];
+    let e = explain(&m, "Example Cafe, 1450 Example St, 95999", &rows);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+}
+
 /// A ZIP code tells the zone of states it is in: one outside the caller's state is another place,
 /// one inside it confirms the state a row leaves out.
 #[test]
@@ -627,6 +695,34 @@ fn the_bare_address_is_taken_beside_places_named_at_it() {
 }
 
 #[test]
+fn a_town_in_brackets_and_a_basement_floor_tell_places_apart() {
+    let m = Matcher::new();
+    // a short town or district in brackets, in Hangul or kanji, is read as one, as after a comma
+    assert_eq!(explain_in(&m, Some("KR"), "경기도 수원시 팔달구 예제로 12", &["팔달구 예제로 12 (성남시)"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("JP"), "東京都港区六本木6-10-1", &["港区六本木6-10-1 (大阪府)"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 (잠실동)", &["서울 송파구 예제로 300 (신천동)"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 (잠실동)", &["서울 송파구 예제로 300 (잠실동)"]).outcome, Outcome::Match);
+    // an article in brackets after a name is still left out
+    assert_eq!(explain_in(&m, Some("MX"), "Avenida Constitución (de la) 120, Monterrey", &["Avenida Constitución 120, Monterrey"]).outcome, Outcome::Match);
+    // and so is a short part in brackets between a street and its number, which would part them
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로(신천동) 300", &["서울 송파구 신천동 300"]).outcome, Outcome::None);
+    // and so is one in a name before the address, which is not the place's town
+    assert_eq!(explain_in(&m, Some("CN"), "北京市朝阳区例路100号", &["例科技(北京)有限公司, 长春市朝阳区例路100号"]).outcome, Outcome::None);
+    // a basement floor ("B1층", "지하1층", "地下1階") is not the floor of that number above ground
+    let q = "서울특별시 송파구 예제로 300 1층";
+    assert_eq!(explain_in(&m, Some("KR"), q, &["서울 송파구 예제로 300 B1층"]).outcome, Outcome::None);
+    let e = explain_in(&m, Some("KR"), q, &["서울 송파구 예제로 300 B1층", "서울 송파구 예제로 300 1층"]);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 B1층", &["서울 송파구 예제로 300 지하1층"]).outcome, Outcome::Match);
+    assert_eq!(explain_in(&m, Some("JP"), "東京都港区六本木6-10-1 1階", &["東京都港区六本木6-10-1 地下1階"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("JP"), "東京都港区六本木6-10-1、地下1階", &["東京都港区六本木6-10-1 地下1階"]).outcome, Outcome::Match);
+    // and the number before it stays the house number, on its own street
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 지하1층", &["서울 송파구 예제로 지하1층"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 B1층", &["서울 송파구 다른로 300 B1층"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), "서울 송파구 예제로 300 지하1~지하2층", &["서울 송파구 다른로 500 지하1~지하2층"]).outcome, Outcome::None);
+}
+
+#[test]
 fn a_town_written_with_its_district_is_the_callers_town_only_under_the_district_rule() {
     let m = Matcher::new();
     let de = PickOptions { country: Some("DE") };
@@ -736,6 +832,29 @@ fn st_before_compass_words_read_as_street_asks_where_the_postcode_differs() {
     assert_eq!((e.outcome, e.reasons.clone()), (Outcome::Ambiguous, vec!["postcode_differs"]));
     let e = explain(&m, "12 Example St NW, Exampleton, GA 30999", &["12 Example Street Northwest, Exampleton, GA 30999"]);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(0)));
+}
+
+#[test]
+fn a_korean_road_with_a_number_of_its_own_is_another_road() {
+    let m = Matcher::new();
+    // a side road ("5길", "1418번길", "5가길") or a numbered neighbourhood ("3가") of the caller's
+    // road, on either side and in either script
+    for (q, row) in [
+        ("서울 예제구 예제로 12", "서울 예제구 예제로5길 12"),
+        ("서울 예제구 예제로5길 12", "서울 예제구 예제로 12"),
+        ("서울 예제구 예제대로 12", "서울 예제구 예제대로1418번길 12"),
+        ("서울 예제구 예제로 12", "서울 예제구 예제로5가길 12"),
+        ("서울 예제구 예제로 12", "서울 예제구 예제로3가 12"),
+        ("12 Yeje-ro, Yeje-gu, Seoul", "12 Yeje-ro 5-gil, Yeje-gu, Seoul"),
+        ("12 Yeje-ro, Yeje-gu, Seoul", "12 Yeje-ro 5na-gil, Yeje-gu, Seoul"),
+    ] {
+        let e = explain_in(&m, Some("KR"), q, &[row]);
+        assert_eq!((e.outcome, e.rows[0].reasons.clone()), (Outcome::None, vec!["street_name"]), "{} {}", q, row);
+    }
+    // the side road itself is still the caller's road, and a numbered neighbourhood ("2-ga") of
+    // the caller's neighbourhood is still the caller's area
+    assert_eq!(explain_in(&m, Some("KR"), "12 Yeje-ro 5-gil, Yeje-gu, Seoul", &["서울 예제구 예제로5길 12"]).outcome, Outcome::Match);
+    assert_eq!(explain_in(&m, Some("KR"), "12 Yeje-ro, Yeje-dong, Yeje-gu, Seoul", &["12 Yeje-ro, Yejedong 2-ga, Yeje-gu, Seoul"]).outcome, Outcome::Match);
 }
 
 #[test]
