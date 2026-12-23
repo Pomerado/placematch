@@ -325,8 +325,8 @@ fn thai_fold(s: &str) -> String {
 /// 1418beon-gil", "Yeje 2-ro 22beon-gil". Join each into one romanized word, written the same way
 /// in both scripts, so the numbers are not read as house numbers and the spelling of the joins
 /// does not matter. With the part that holds a building's name after a road's house number, if
-/// any.
-fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> (Vec<crate::token::Tok>, Option<usize>) {
+/// any, and the joined words.
+fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> (Vec<crate::token::Tok>, Option<usize>, Vec<String>) {
     let is_type = |s: &str| matches!(s, "로" | "길" | "번길" | "대로" | "가길" | "ro" | "gil" | "beongil" | "daero" | "dae" | "lo" | "beon" | "ga" | "gagil" | "번" | "가");
     let hangul = |c: char| ('\u{AC00}'..='\u{D7AF}').contains(&c);
     let numeric = |s: &str| s.chars().next().map_or(false, |c| c.is_ascii_digit()) && s.trim_start_matches(|c: char| c.is_ascii_digit()).chars().all(|c| c.is_ascii_alphabetic() || hangul(c));
@@ -336,6 +336,7 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> (Vec<crate::token::Tok>, 
     let mut shift = 0;
     let mut tail = None;
     let mut building = None;
+    let mut roads = Vec::new();
     let mut i = 0;
     while i < toks.len() {
         if tail == Some(i) {
@@ -378,6 +379,7 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> (Vec<crate::token::Tok>, 
         // starts a segment of its own, and so does what follows
         let split = k > 0 && out[k - 1].1 == seg;
         out.truncate(k);
+        roads.push(joined.clone());
         let mut tok = crate::token::Tok { s: joined, script: Script::Latin, num: false, abbr: false, ..first };
         if split {
             shift += 1;
@@ -395,7 +397,7 @@ fn merge_korean_roads(toks: Vec<crate::token::Tok>) -> (Vec<crate::token::Tok>, 
             tail = Some(i + 1);
         }
     }
-    (out.into_iter().map(|x| x.0).collect(), building)
+    (out.into_iter().map(|x| x.0).collect(), building, roads)
 }
 
 pub fn parse(ctx: &Ctx, text: &str) -> Components {
@@ -444,9 +446,9 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             }
         }
     }
-    let mut building = None;
+    let (mut building, mut roads) = (None, Vec::new());
     if ctx.cc == Some("KR") || folded.chars().any(|ch| script_of(ch) == Script::Hangul) {
-        (toks, building) = merge_korean_roads(toks);
+        (toks, building, roads) = merge_korean_roads(toks);
     }
     let script = Some(dominant_script(&folded));
     let n = toks.len();
@@ -1190,8 +1192,9 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
             abbr_out.push(consumed == 1 && toks[k].abbr);
             q += consumed;
         }
-        // concatenated suffix split ("hauptstrasse" -> "haupt" + type) when no separate type
-        if type_span.is_none() && !toks_out.is_empty() {
+        // concatenated suffix split ("hauptstrasse" -> "haupt" + type) when no separate type; a
+        // joined Korean road ("yejelo5gil") stays one word whatever the languages read
+        if type_span.is_none() && !toks_out.is_empty() && !roads.contains(&toks[*name_idx.last().unwrap()].s) {
             let lastk = *name_idx.last().unwrap();
             let surf = toks[lastk].s.clone();
             let min_rest = if toks[lastk].script.is_cjk() || toks[lastk].script == Script::Hangul { 1 } else { 3 };
@@ -1449,23 +1452,18 @@ fn parse_with(ctx: &Ctx, text: &str, unit_after_street: bool) -> Components {
                 }
             }
         }
-        for x in &after {
-            if !x.2 && !x.3 {
-                if building == Some(toks[x.0].seg) {
-                    c.business.push(x.1.clone());
-                } else {
-                    c.localities.push(x.1.clone());
-                }
-            }
-        }
     } else {
         for x in &before {
             if !x.2 && !x.3 {
                 c.business.push(x.1.clone());
             }
         }
-        for x in &after {
-            if !x.2 && !x.3 {
+    }
+    for x in &after {
+        if !x.2 && !x.3 {
+            if building == Some(toks[x.0].seg) {
+                c.business.push(x.1.clone());
+            } else {
                 c.localities.push(x.1.clone());
             }
         }
