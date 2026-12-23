@@ -57,6 +57,9 @@ export interface Explained {
    * country was given, the texts show none or two, or there are no rows. A country is an ISO
    * 3166-1 code in any case ("UK" is "GB"); one PlaceMatch does not know is read as none given. */
   inferred_country: string | null;
+  /** ambiguous with no country given: rows of two countries or more, each read by its own
+   * country, answer differently, so the caller's place may be in either (`several_places`). */
+  several_countries: boolean;
 }
 
 export interface PlaceMatch {

@@ -339,7 +339,7 @@ fn the_json_form_carries_every_field() {
             "outcome": "match", "index": 0, "same": [0], "reasons": [], "notes": ["unit_not_listed"],
             "cross_script": false, "prefer_on_read": null,
             "rows": [{"verdict": "same", "reasons": [], "notes": ["unit_not_listed"]}, {"verdict": "different", "reasons": ["house_number"], "notes": []}],
-            "unit": "Apt 4", "inferred_country": null
+            "unit": "Apt 4", "inferred_country": null, "several_countries": false
         })
     );
 }
@@ -520,6 +520,23 @@ fn two_countries_places_ask_and_the_row_naming_the_callers_business_is_taken() {
     let rows = ["1450 Example St, Exampleton, CA 95999", "Example Cafe, 1450 Example St, Exampleton, CA", "7-Eleven, 1450 Example St, Exampleton, CA 95999"];
     let e = explain(&m, "Example Cafe, 1450 Example St, 95999", &rows);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+}
+
+/// A question about rows of two countries, each read by its own, says so (`several_countries`);
+/// one about places in one country does not.
+#[test]
+fn a_question_across_countries_says_so() {
+    let m = Matcher::new();
+    let asked = |q: &str, rows: &[&str]| {
+        let e = explain_in(&m, None, q, rows);
+        (e.reasons, e.several_countries)
+    };
+    let rows = ["Example Cafe, Portland", "Example Cafe, Portland, OR 97201", "Example Cafe, Vancouver, BC V6B 1A1"];
+    assert_eq!(asked("Example Cafe, Portland", &rows), (vec!["several_places"], true));
+    let rows = ["Example Cafe, Kingston", "Example Cafe, Kingston, NY", "Example Cafe, Kingston upon Thames KT1 1AA"];
+    assert_eq!(asked("Example Cafe, Kingston", &rows), (vec!["several_places"], true));
+    let rows = ["Example Cafe, St. John's, NL", "Example Cafe, St. John's, NL A1C 1A1"];
+    assert_eq!(asked("Example Cafe", &rows), (vec!["several_places"], false));
 }
 
 /// A ZIP code tells the zone of states it is in: one outside the caller's state is another place,
