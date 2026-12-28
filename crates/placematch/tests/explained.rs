@@ -1107,6 +1107,7 @@ fn words_after_a_korean_roads_house_number_name_its_building() {
 fn a_named_place_typed_alone_is_not_a_row_that_adds_a_word_to_its_name() {
     let m = Matcher::new();
     assert_eq!(explain_in(&m, Some("KR"), "예제공항", &["예제공항IC, 경기 예제시 예제읍 전호리"]).outcome, Outcome::None);
+    assert_eq!(explain_in(&m, Some("KR"), "예제입구", &["예제입구IC, 경기 예제시 예제읍 전호리"]).outcome, Outcome::None);
     let e = explain_in(&m, Some("KR"), "예제역", &["예제역 1호선, 충남 서천군 다른면 현암리"]);
     assert_eq!((e.outcome, e.reasons.clone()), (Outcome::Ambiguous, vec!["place_name_variant"]));
     let rows = ["예제역 1호선, 경기 예제시 예제구 예제역로 160", "예제역 2호선, 경기 예제시 예제구 예제역로 160", "예제역 장항선, 충남 서천군 다른면 현암리", "예제상점, 경기 예제시 예제구 예제역로 160"];
