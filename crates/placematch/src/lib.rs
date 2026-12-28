@@ -3065,10 +3065,12 @@ impl Matcher {
                 if let Some(q) = &town_alone {
                     let whole = parse::parse(ctx, c);
                     // a row whose first part reads as the caller's town and another word ("예제공항IC",
-                    // "예제역 1호선") names another place of the town's name, not the town; a ward
-                    // written after its city ("例市例区" for "例区") is still the ward
+                    // "예제역 1호선") names another place of the town's name, not the town; a town
+                    // written as an administrative unit, or with one after it, is still the town
+                    // ("例市例区" or "例区例町" for "例市", "例区" or "例")
                     let named = |u: &Text| q.localities.iter().any(|t| t.key == u.key || text_eq(self, t, u, false) == Tri::Yes);
-                    let adds = |head: &Components| head.city.as_ref().map_or(false, |t| named(t)) && head.localities.iter().any(|u| !named(u) && !head.regions.contains(&u.key) && !head.countries.contains(&u.key));
+                    let admin = |u: &Text| u.native.chars().count() >= 2 && (u.native.ends_with(HAN_ADMIN) || u.native.ends_with(['구', '군', '시', '읍', '면', '동', '리']));
+                    let adds = |head: &Components| head.city.as_ref().map_or(false, |t| named(t) && !admin(t)) && head.localities.iter().any(|u| !named(u) && !admin(u) && !head.regions.contains(&u.key) && !head.countries.contains(&u.key));
                     // with no allowance for a typo: "Homburg" is not "Hamburg"
                     let (v, why) = if whole.street.is_empty() && whole.house.is_none() && !adds(&parse::parse(ctx, first)) { self.compare_parsed(q, &whole, Mode::Peer) } else { (Verdict::Different, vec![]) };
                     if v == Verdict::Same {
