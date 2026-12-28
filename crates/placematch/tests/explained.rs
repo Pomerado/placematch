@@ -1116,4 +1116,8 @@ fn a_named_place_typed_alone_is_not_a_row_that_adds_a_word_to_its_name() {
     let e = explain_in(&m, Some("KR"), "예제공항", &["예제공항IC, 경기 예제시 예제읍 전호리", "예제공항, 서울 강서구 하늘길 112"]);
     assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
     assert_eq!(explain_in(&m, Some("KR"), "예제공항", &["예제공항, 경기 예제시 예제읍 전호리"]).outcome, Outcome::Match);
+    // a ward or town typed alone is still its row written after its city or county
+    for (cc, q, row) in [("JP", "港北区", "神奈川県横浜市港北区, 日本"), ("JP", "例町", "例県例郡例町"), ("CN", "天河区", "广州市天河区")] {
+        assert_eq!(explain_in(&m, Some(cc), q, &[row]).outcome, Outcome::Match, "{}", row);
+    }
 }
