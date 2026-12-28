@@ -1099,3 +1099,25 @@ fn words_after_a_korean_roads_house_number_name_its_building() {
     // the building is not the town when the road is written first
     assert_eq!(explain_in(&m, None, "예제로5길 12 예제타워, 예제구", &["예제로5길 12, 예제구"]).outcome, Outcome::Match);
 }
+
+/// A place's name typed alone is not a row whose first part adds a word to it, even where the
+/// row's area has no house number and the words read as the caller's town and another: an
+/// interchange named after an airport, or a station of the name on another line in another province.
+#[test]
+fn a_named_place_typed_alone_is_not_a_row_that_adds_a_word_to_its_name() {
+    let m = Matcher::new();
+    assert_eq!(explain_in(&m, Some("KR"), "예제공항", &["예제공항IC, 경기 예제시 예제읍 전호리"]).outcome, Outcome::None);
+    let e = explain_in(&m, Some("KR"), "예제역", &["예제역 1호선, 충남 서천군 다른면 현암리"]);
+    assert_eq!((e.outcome, e.reasons.clone()), (Outcome::Ambiguous, vec!["place_name_variant"]));
+    let rows = ["예제역 1호선, 경기 예제시 예제구 예제역로 160", "예제역 2호선, 경기 예제시 예제구 예제역로 160", "예제역 장항선, 충남 서천군 다른면 현암리", "예제상점, 경기 예제시 예제구 예제역로 160"];
+    let e = explain_in(&m, Some("KR"), "예제역", &rows);
+    assert_eq!((e.outcome, e.same.clone()), (Outcome::Ambiguous, vec![0, 1, 2]));
+    // the row of the very name is still taken, with or without a house number
+    let e = explain_in(&m, Some("KR"), "예제공항", &["예제공항IC, 경기 예제시 예제읍 전호리", "예제공항, 서울 강서구 하늘길 112"]);
+    assert_eq!((e.outcome, e.index), (Outcome::Match, Some(1)));
+    assert_eq!(explain_in(&m, Some("KR"), "예제공항", &["예제공항, 경기 예제시 예제읍 전호리"]).outcome, Outcome::Match);
+    // a ward or town typed alone is still its row written after its city or county
+    for (cc, q, row) in [("JP", "港北区", "神奈川県横浜市港北区, 日本"), ("JP", "例町", "例県例郡例町"), ("CN", "天河区", "广州市天河区")] {
+        assert_eq!(explain_in(&m, Some(cc), q, &[row]).outcome, Outcome::Match, "{}", row);
+    }
+}
