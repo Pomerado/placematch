@@ -3064,8 +3064,13 @@ impl Matcher {
             if rel == 0 && !venue_part {
                 if let Some(q) = &town_alone {
                     let whole = parse::parse(ctx, c);
+                    // a row whose first part reads as the caller's town and another word ("예제공항IC",
+                    // "예제역 1호선") names another place of the town's name, not the town
+                    let named = |u: &Text| q.localities.iter().any(|t| t.key == u.key || text_eq(self, t, u, false) == Tri::Yes);
+                    let head = parse::parse(ctx, first);
+                    let adds = head.localities.iter().any(named) && head.localities.iter().any(|u| !named(u) && !head.regions.contains(&u.key) && !head.countries.contains(&u.key));
                     // with no allowance for a typo: "Homburg" is not "Hamburg"
-                    let (v, why) = if whole.street.is_empty() && whole.house.is_none() { self.compare_parsed(q, &whole, Mode::Peer) } else { (Verdict::Different, vec![]) };
+                    let (v, why) = if whole.street.is_empty() && whole.house.is_none() && !adds { self.compare_parsed(q, &whole, Mode::Peer) } else { (Verdict::Different, vec![]) };
                     if v == Verdict::Same {
                         reports.push(report(Verdict::Same, vec![]));
                         exact.push((i, true, whole));
